@@ -139,13 +139,13 @@ class Debt extends Model
         return $this->hasMany(ExternalPaymentReport::class);
     }
 
-    /** Open balance of the original installments (falls back to the debt total when none exist). */
+    /** Open balance: original installments, or the debt total minus payments against it when none exist. */
     public function remainingCents(): int
     {
         $installments = $this->installments()->get();
 
         return $installments->isEmpty()
-            ? $this->totalAmountCents()
+            ? max(0, $this->totalAmountCents() - $this->paidAgainstTotalCents())
             : (int) $installments->sum(fn (DebtInstallment $i) => $i->remainingCents());
     }
 
