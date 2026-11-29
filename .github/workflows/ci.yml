@@ -1,0 +1,66 @@
+# CI: test suite + dependency security audit.
+# Runs on every pushed branch (feature work is merged straight into develop,
+# so the push is the only gate there) and on PRs into main (release gate).
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+
+# A newer push to the same ref makes the older run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Same PHP as local Herd; extensions from `composer check-platform-reqs`
+      # (intl for Filament, zip for imports, sqlite for the in-memory test DB).
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: ctype, dom, fileinfo, iconv, intl, mbstring, openssl, pdo_sqlite, sqlite3, xml, xmlreader, xmlwriter, zip
+          coverage: none
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      # phpunit.xml forces sqlite :memory:, so only an app key is needed.
+      # No Vite build: no test depends on public/build.
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Run tests
+        run: php artisan test
+
+  audit:
+    name: Composer audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+
+      # Audits composer.lock only; no install needed. Kept as its own job so a
+      # newly published advisory shows up separately from test failures.
+      - name: Audit locked dependencies
+        run: composer audit --locked --no-interaction
