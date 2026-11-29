@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\Agreement;
 use App\Models\AgreementInstallment;
-use App\Models\CommercialContract;
 use App\Models\ContractVersion;
 use App\Models\Debt;
 use App\Models\User;
@@ -375,29 +374,9 @@ class AgreementService
         return $reasons;
     }
 
-    /**
-     * Effective contract version for the debt's school: a school-level active
-     * contract wins over a mantenedora-level one.
-     */
     private function resolveContractVersion(Debt $debt): ?ContractVersion
     {
-        $school = $debt->school;
-
-        $contract = CommercialContract::query()
-            ->where('status', 'active')
-            ->where(function ($q) use ($school): void {
-                $q->where('school_id', $school->getKey());
-
-                if ($school->legal_entity_id !== null) {
-                    $q->orWhere(fn ($q) => $q->whereNull('school_id')->where('legal_entity_id', $school->legal_entity_id));
-                }
-            })
-            ->orderByRaw('school_id IS NULL') // school-specific first
-            ->first();
-
-        return $contract
-            ? app(ContractVersioningService::class)->resolveEffectiveVersion($contract)
-            : null;
+        return app(ContractVersioningService::class)->resolveForSchool($debt->school);
     }
 
     /**
