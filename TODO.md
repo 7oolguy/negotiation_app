@@ -86,7 +86,7 @@
 - [x] Define `PaymentProviderInterface` adapter (sandbox-first; no live credentials)
 - [x] Create `payment_charges`, `provider_webhook_events` (unique idempotency key), `payment_transactions`, `payment_allocations`, and `external_payment_reports`
 - [x] Build Payment Reconciliation Service (db transactions: distinguish charge created ≠ confirmed ≠ settled; handle partial payments, multi-debt allocations, and reversals/refunds safely)
-- [ ] Build Payer Payment Page (minimalist, reassuring public route showing only specific payment instructions/Pix/boleto — zero admin/student data leak)
+- [x] Build Payer Payment Page (minimalist, reassuring public route showing only specific payment instructions/Pix/boleto — zero admin/student data leak)
 - [x] Add tests for repeated/out-of-order webhooks, partial balances, and multi-debt allocation math
 
 ---

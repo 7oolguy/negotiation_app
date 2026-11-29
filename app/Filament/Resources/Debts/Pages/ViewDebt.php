@@ -8,9 +8,12 @@ use App\Models\CollectionTask;
 use App\Models\Debt;
 use App\Models\User;
 use App\Services\DebtLifecycleService;
+use App\Services\PaymentReconciliationService;
+use Carbon\CarbonImmutable;
 use DomainException;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
@@ -285,6 +288,47 @@ class ViewDebt extends ViewRecord
                         ->title('Tarefa agendada')
                         ->success()
                         ->send();
+                }),
+
+            // School users may report a payment received outside BomTrato; it only counts after finance verifies it.
+            Action::make('reportExternalPayment')
+                ->label('Informar Pagamento Externo')
+                ->icon(Heroicon::Banknotes)
+                ->color('gray')
+                ->modalDescription('O relato fica pendente até o financeiro conferir o pagamento. Comprovante sozinho não confirma o pagamento.')
+                ->schema([
+                    TextInput::make('amount_cents')
+                        ->label('Valor pago (centavos)')
+                        ->numeric()->integer()->minValue(1)
+                        ->required(),
+                    DatePicker::make('paid_on')
+                        ->label('Data do pagamento')
+                        ->maxDate(today())
+                        ->required(),
+                    Select::make('payment_method')
+                        ->label('Forma')
+                        ->options(['pix' => 'Pix', 'boleto' => 'Boleto', 'transferencia' => 'Transferência', 'dinheiro' => 'Dinheiro', 'cartao' => 'Cartão', 'outro' => 'Outro']),
+                    FileUpload::make('evidence_path')
+                        ->label('Comprovante (disco privado)')
+                        ->disk('private')
+                        ->directory('external-payment-evidence')
+                        ->visibility('private')
+                        ->storeFileNamesIn('evidence_original_name'),
+                ])
+                ->action(function (array $data): void {
+                    try {
+                        app(PaymentReconciliationService::class)->reportExternalPayment(
+                            $this->record,
+                            (int) $data['amount_cents'],
+                            CarbonImmutable::parse($data['paid_on']),
+                            Auth::user(),
+                            $data,
+                        );
+
+                        Notification::make()->title('Pagamento externo informado')->body('Aguardando conferência do financeiro.')->success()->send();
+                    } catch (DomainException $e) {
+                        Notification::make()->title('Relato não registrado')->body($e->getMessage())->danger()->send();
+                    }
                 }),
 
             EditAction::make(),

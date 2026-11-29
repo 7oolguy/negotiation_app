@@ -7,21 +7,29 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Debt extends Model
 {
-    use HasFactory, SoftDeletes, Auditable;
+    use Auditable, HasFactory, SoftDeletes;
 
     public const STATUS_IMPORTED = 'imported';
+
     public const STATUS_PENDING_VERIFICATION = 'pending_verification';
+
     public const STATUS_READY_FOR_COLLECTION = 'ready_for_collection';
+
     public const STATUS_ACTIVE_COLLECTION = 'active_collection';
+
     public const STATUS_NEGOTIATING = 'negotiating';
+
     public const STATUS_AGREED = 'agreed';
+
     public const STATUS_SETTLED = 'settled';
+
     public const STATUS_WRITTEN_OFF = 'written_off';
 
     /** @var array<string, string> */
@@ -116,6 +124,29 @@ class Debt extends Model
     public function agreements(): HasMany
     {
         return $this->hasMany(Agreement::class);
+    }
+
+    /** Charges covering this debt; pivot amount_cents is this debt's share. */
+    public function paymentCharges(): BelongsToMany
+    {
+        return $this->belongsToMany(PaymentCharge::class, 'payment_charge_items')
+            ->withPivot(['amount_cents', 'agreement_installment_id', 'position'])
+            ->withTimestamps();
+    }
+
+    public function externalPaymentReports(): HasMany
+    {
+        return $this->hasMany(ExternalPaymentReport::class);
+    }
+
+    /** Open balance of the original installments (falls back to the debt total when none exist). */
+    public function remainingCents(): int
+    {
+        $installments = $this->installments()->get();
+
+        return $installments->isEmpty()
+            ? $this->totalAmountCents()
+            : (int) $installments->sum(fn (DebtInstallment $i) => $i->remainingCents());
     }
 
     public function paymentAllocations(): HasMany
