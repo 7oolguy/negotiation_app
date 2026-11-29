@@ -24,7 +24,7 @@ class StaffHomeController extends Controller
             ['label' => 'Atribuição de recuperações', 'description' => 'Fila do financeiro para comissão.',
                 'allowed' => fn () => auth()->user()->can('viewAny', AttributionDecision::class), 'url' => fn () => route('app.finance.attributions')],
             ['label' => 'Relatórios gerenciais', 'description' => 'Canais, recuperação, produtividade e aging.',
-                'allowed' => fn () => ManagerReports::canAccess(), 'url' => fn () => ManagerReports::getUrl(panel: 'admin')],
+                'allowed' => fn () => ManagerReports::canAccess(), 'url' => fn () => route('app.reports')],
         ];
 
         return view('app.dashboard', [

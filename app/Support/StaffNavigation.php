@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Filament\Pages\CollectorWorkspace;
+use App\Filament\Pages\ManagerReports;
 use App\Models\AttributionDecision;
 use App\Models\CommissionEntry;
 use App\Models\CommissionInvoice;
@@ -32,6 +33,8 @@ class StaffNavigation
             ['label' => 'Pagamentos diretos', 'route' => 'app.finance.external-payments', 'visible' => $user->can('viewAny', ExternalPaymentReport::class), 'group' => 'Financeiro'],
             ['label' => 'Livro de comissões', 'route' => 'app.finance.commissions', 'visible' => $user->can('viewAny', CommissionEntry::class), 'group' => 'Financeiro'],
             ['label' => 'Faturas de comissão', 'route' => 'app.finance.invoices.index', 'visible' => $user->can('viewAny', CommissionInvoice::class), 'group' => 'Financeiro', 'match' => 'app.finance.invoices.*'],
+            // Same rule as the Filament page (removed in Phase 7).
+            ['label' => 'Relatórios gerenciais', 'route' => 'app.reports', 'visible' => ManagerReports::canAccess(), 'group' => 'Gestão'],
         ];
 
         return collect($items)

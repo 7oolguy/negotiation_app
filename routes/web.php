@@ -22,6 +22,7 @@ use App\Livewire\App\Finance\Invoices\Show as FinanceInvoice;
 use App\Livewire\App\Legal\Cases\Index as JudicialCases;
 use App\Livewire\App\Legal\Cases\Show as JudicialCaseShow;
 use App\Livewire\App\Legal\Desk as LegalDesk;
+use App\Livewire\App\Reports\ManagerReports;
 use App\Livewire\Portal\Dashboard as PortalDashboard;
 use App\Livewire\Portal\Debts\Index as PortalDebts;
 use App\Livewire\Portal\Debts\Show as PortalDebt;
@@ -87,6 +88,7 @@ Route::middleware(['auth', 'area:staff'])->prefix('app')->name('app.')->group(fu
     Route::get('/financeiro/comissoes', FinanceCommissions::class)->name('finance.commissions');
     Route::get('/financeiro/faturas', FinanceInvoices::class)->name('finance.invoices.index');
     Route::get('/financeiro/faturas/{invoice}', FinanceInvoice::class)->name('finance.invoices.show');
+    Route::get('/relatorios', ManagerReports::class)->name('reports');
     Route::view('/conta', 'app.account')->name('account');
 });
 
