@@ -64,9 +64,10 @@ class CommissionEntryResource extends Resource
             ->filters([
                 SelectFilter::make('school_id')->label('Escola')->relationship('school', 'name'),
                 TernaryFilter::make('disputed')->label('Contestadas')
+                    // Filament injects these closure arguments by name: they must be $query.
                     ->queries(
-                        true: fn (Builder $q) => $q->whereHas('disputes', fn (Builder $d) => $d->where('status', CommissionDispute::STATUS_OPEN)),
-                        false: fn (Builder $q) => $q->whereDoesntHave('disputes', fn (Builder $d) => $d->where('status', CommissionDispute::STATUS_OPEN)),
+                        true: fn (Builder $query) => $query->whereHas('disputes', fn (Builder $d) => $d->where('status', CommissionDispute::STATUS_OPEN)),
+                        false: fn (Builder $query) => $query->whereDoesntHave('disputes', fn (Builder $d) => $d->where('status', CommissionDispute::STATUS_OPEN)),
                     ),
             ])
             ->recordActions([

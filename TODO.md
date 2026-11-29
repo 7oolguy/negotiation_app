@@ -116,8 +116,8 @@
 ## Phase 10 — School Portal & Reporting
 *Give schools radical transparency without letting them touch operations.*
 
-- [ ] Create read-only School Portal view/panel (scoped strictly to user's school(s), `is_internal` notes stripped)
-- [ ] School dashboard: recovered vs. negotiated vs. open amounts, confirmed receipts, agreement progress
+- [x] Create read-only School Portal view/panel (scoped strictly to user's school(s), `is_internal` notes stripped)
+- [x] School dashboard: recovered vs. negotiated vs. open amounts, confirmed receipts, agreement progress
 - [ ] Monthly Financial Statement (*Prestação de Contas*) & Commission Invoice viewer + CSV/PDF export
 - [ ] Operational & Productivity reports for Managers (collections by channel, recovery rates, aging)
 
