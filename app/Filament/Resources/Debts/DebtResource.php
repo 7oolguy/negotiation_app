@@ -5,9 +5,7 @@ namespace App\Filament\Resources\Debts;
 use App\Filament\Resources\Debts\Pages\CreateDebt;
 use App\Filament\Resources\Debts\Pages\EditDebt;
 use App\Filament\Resources\Debts\Pages\ListDebts;
-use App\Filament\Resources\Debts\Pages\ViewDebt;
 use App\Filament\Resources\Debts\Schemas\DebtForm;
-use App\Filament\Resources\Debts\Schemas\DebtInfolist;
 use App\Filament\Resources\Debts\Tables\DebtsTable;
 use App\Models\Debt;
 use App\Models\User;
@@ -38,11 +36,6 @@ class DebtResource extends Resource
         return DebtForm::configure($schema);
     }
 
-    public static function infolist(Schema $schema): Schema
-    {
-        return DebtInfolist::configure($schema);
-    }
-
     public static function table(Table $table): Table
     {
         return DebtsTable::configure($table);
@@ -62,7 +55,6 @@ class DebtResource extends Resource
         return [
             'index' => ListDebts::route('/'),
             'create' => CreateDebt::route('/create'),
-            'view' => ViewDebt::route('/{record}'),
             'edit' => EditDebt::route('/{record}/edit'),
         ];
     }

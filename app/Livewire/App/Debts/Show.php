@@ -3,6 +3,7 @@
 namespace App\Livewire\App\Debts;
 
 use App\Livewire\App\Debts\Concerns\OperatesOnDebt;
+use App\Livewire\Portal\Debts\Show as PortalDebt;
 use App\Models\CollectionAction;
 use App\Models\CollectionTask;
 use App\Models\Debt;
@@ -10,9 +11,12 @@ use App\Models\DebtAssignment;
 use App\Models\User;
 use App\Services\DebtLifecycleService;
 use App\Services\LegalEscalationService;
+use App\Services\PaymentReconciliationService;
+use App\Support\MoneyInput;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -93,13 +97,24 @@ class Show extends Component
 
     public string $taskDescription = '';
 
+    // External payment report (guardian says they paid the school directly)
+    public string $reportAmount = '';
+
+    public string $reportPaidOn = '';
+
+    public string $reportMethod = '';
+
+    /** @var TemporaryUploadedFile|null */
+    public $reportEvidence = null;
+
     public function open(string $panel): void
     {
-        $this->panel = in_array($panel, ['log', 'status', 'hold', 'assign', 'task'], true) ? $panel : null;
+        $this->panel = in_array($panel, ['log', 'status', 'hold', 'assign', 'task', 'report'], true) ? $panel : null;
         $this->flash = null;
         $this->resetValidation();
         $this->taskDueAt = now()->addDay()->format('Y-m-d\TH:i');
         $this->taskAssignee = (string) ($this->debt->activeAssignment?->collector_id ?? auth()->id());
+        $this->reportPaidOn = today()->toDateString();
     }
 
     public function logAction(DebtLifecycleService $lifecycle): void
@@ -178,6 +193,40 @@ class Show extends Component
         Gate::authorize('delete', $assignment);
 
         $this->attempt(fn () => $lifecycle->endAssignment($this->debt, 'manual_end', $this->user()), 'Atribuição encerrada.');
+    }
+
+    /**
+     * Record that the guardian says they paid the school directly. It is only a
+     * report: finance verifies it before it counts as money (same rule as the portal).
+     */
+    public function reportPayment(PaymentReconciliationService $reconciliation): void
+    {
+        $this->validate([
+            'reportAmount' => ['required', 'string'],
+            'reportPaidOn' => ['required', 'date', 'before_or_equal:today'],
+            'reportMethod' => ['nullable', 'in:'.implode(',', array_keys(PortalDebt::METHODS))],
+            'reportEvidence' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:5120'],
+        ], [], ['reportAmount' => 'valor', 'reportPaidOn' => 'data do pagamento', 'reportMethod' => 'forma', 'reportEvidence' => 'comprovante']);
+
+        $cents = MoneyInput::toCents($this->reportAmount);
+        if (! $cents) {
+            $this->addError('reportAmount', 'Informe um valor válido, ex.: 1.250,00.');
+
+            return;
+        }
+
+        $path = $this->reportEvidence?->store('external-payment-evidence', 'private');
+
+        $ok = $this->attempt(fn () => $reconciliation->reportExternalPayment($this->debt, $cents, CarbonImmutable::parse($this->reportPaidOn), $this->user(), array_filter([
+            'payment_method' => $this->reportMethod ?: null,
+            'evidence_path' => $path,
+            'evidence_original_name' => $this->reportEvidence?->getClientOriginalName(),
+        ])), 'Pagamento informado. Aguardando conferência do financeiro.', ['panel', 'reportAmount', 'reportMethod', 'reportEvidence']);
+
+        // A refused report must not leave an orphan receipt on the private disk.
+        if (! $ok && $path) {
+            Storage::disk('private')->delete($path);
+        }
     }
 
     public function scheduleTask(DebtLifecycleService $lifecycle): void

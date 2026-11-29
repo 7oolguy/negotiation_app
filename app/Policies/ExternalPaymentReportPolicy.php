@@ -23,7 +23,7 @@ class ExternalPaymentReportPolicy
 
     public function create(User $user): bool
     {
-        return false; // created via ViewDebt "Informar Pagamento Externo"
+        return false; // created via PaymentReconciliationService (portal or /app case page "Informar pagamento externo")
     }
 
     public function update(User $user, ExternalPaymentReport $report): bool

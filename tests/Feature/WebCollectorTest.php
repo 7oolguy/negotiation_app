@@ -12,6 +12,7 @@ use App\Models\CollectionAction;
 use App\Models\CollectionTask;
 use App\Models\CommercialContract;
 use App\Models\Debt;
+use App\Models\ExternalPaymentReport;
 use App\Models\Guardian;
 use App\Models\PaymentCharge;
 use App\Models\School;
@@ -202,5 +203,32 @@ class WebCollectorTest extends TestCase
         $this->actingAs($viewer)->get("/app/dividas/{$this->debt->id}")->assertRedirect('/portal');
 
         $this->actingAs($this->collector)->get('/app/dividas/999999')->assertNotFound();
+    }
+
+    public function test_staff_reports_an_external_payment_for_finance_to_verify(): void
+    {
+        $this->actingAs($this->collector);
+        Livewire::test(DebtShow::class, ['debt' => $this->debt])
+            ->call('open', 'report')
+            ->set('reportAmount', '12,345')->call('reportPayment')->assertHasErrors('reportAmount')
+            ->set('reportAmount', '250,00')->set('reportPaidOn', '2026-10-11')->call('reportPayment')->assertHasErrors('reportPaidOn') // future
+            ->set('reportPaidOn', '2026-10-09')->set('reportMethod', 'dinheiro')
+            ->set('reportEvidence', UploadedFile::fake()->create('recibo.pdf', 20, 'application/pdf'))
+            ->call('reportPayment')->assertHasNoErrors()->assertSee('Aguardando conferência');
+
+        $report = ExternalPaymentReport::sole();
+        $this->assertSame([25000, 'pending', 'dinheiro', (int) $this->collector->id], [$report->reported_amount_cents, $report->status, $report->payment_method, (int) $report->reported_by]);
+        Storage::disk('private')->assertExists($report->evidence_path);
+        $this->assertSame(0, (int) $this->debt->paymentAllocations()->sum('amount_cents'), 'a report is not money until finance verifies it');
+    }
+
+    /** Regression (was DebtInfolistAmountsTest on the old Filament page): amounts show in BRL, with their breakdown. */
+    public function test_case_page_shows_the_amount_breakdown_in_brl(): void
+    {
+        $this->debt->update(['principal_cents' => 150000, 'interest_cents' => 5000, 'fine_cents' => 3000, 'correction_cents' => 2000]);
+
+        $this->actingAs($this->collector)->get("/app/dividas/{$this->debt->id}")->assertOk()
+            ->assertSee('R$ 1.600,00')->assertSee('Principal R$ 1.500,00')->assertSee('juros R$ 50,00')
+            ->assertSee('multa R$ 30,00')->assertSee('correção R$ 20,00');
     }
 }

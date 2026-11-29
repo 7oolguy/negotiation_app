@@ -53,13 +53,16 @@ class PanelAccessTest extends TestCase
         ]);
     }
 
-    public function test_only_active_users_with_a_role_and_an_admin_resource_reach_the_panel(): void
+    public function test_only_active_super_admins_and_managers_reach_the_admin_panel(): void
     {
-        $this->actingAs($this->user('collector', ['ViewAny:Debt']))->get('/admin')->assertOk();
+        $this->actingAs($this->user('manager'))->get('/admin')->assertOk();
+        $this->actingAs($this->user('super_admin'))->get('/admin')->assertOk();
+        $this->actingAs($this->user('manager', active: false))->get('/admin')->assertForbidden();
         $this->actingAs($this->user(null))->get('/admin')->assertForbidden();
-        $this->actingAs($this->user('collector', ['ViewAny:Debt'], active: false))->get('/admin')->assertForbidden();
-        // A role with no admin resource to list gets no (empty) panel: its work is in the web app.
-        $this->actingAs($this->user('legal'))->get('/admin')->assertForbidden();
+        // Operational roles work in the web app, even with admin-resource permissions.
+        foreach (['collector', 'legal', 'finance'] as $role) {
+            $this->actingAs($this->user($role, ['ViewAny:Debt', 'View:Debt']))->get('/admin')->assertForbidden();
+        }
     }
 
     public function test_deactivation_blocks_the_next_request(): void
@@ -83,9 +86,10 @@ class PanelAccessTest extends TestCase
 
     public function test_policies_are_enforced_over_http_once_inside_the_panel(): void
     {
-        $collector = $this->user('collector', ['ViewAny:Debt', 'View:Debt']);
+        // Panel access alone grants nothing: each resource still checks its policy.
+        $manager = $this->user('manager', ['ViewAny:Debt', 'View:Debt']);
 
-        $this->actingAs($collector);
+        $this->actingAs($manager);
         $this->get(DebtResource::getUrl())->assertOk();
         $this->get(DebtResource::getUrl('edit', ['record' => $this->debt(School::factory()->create())]))->assertForbidden(); // DebtPolicy: needs Update:Debt
         $this->get(UserResource::getUrl())->assertForbidden(); // UserPolicy: needs the ViewAny:User permission

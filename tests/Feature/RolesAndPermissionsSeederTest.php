@@ -94,10 +94,11 @@ class RolesAndPermissionsSeederTest extends TestCase
         ]);
     }
 
-    public function test_every_seeded_staff_role_still_reaches_the_admin_panel(): void
+    public function test_only_the_manager_role_reaches_the_admin_panel(): void
     {
-        foreach (['manager', 'collector', 'legal', 'finance'] as $role) {
-            $this->assertTrue($this->as($role)->canAccessPanel(Filament::getPanel('admin')), "{$role} must reach /admin");
+        $this->assertTrue($this->as('manager')->canAccessPanel(Filament::getPanel('admin')));
+        foreach (['collector', 'legal', 'finance', 'school_viewer'] as $role) {
+            $this->assertFalse($this->as($role)->canAccessPanel(Filament::getPanel('admin')), "{$role} works in the web app, not /admin");
         }
     }
 

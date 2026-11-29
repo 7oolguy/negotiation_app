@@ -9,7 +9,6 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
-use Filament\Actions\ViewAction;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -74,7 +73,6 @@ class DebtsTable
                     ->label('Abrir caso')
                     ->icon(Heroicon::ArrowTopRightOnSquare)
                     ->url(fn (Debt $record): string => route('app.debts.show', $record)),
-                ViewAction::make(),
                 EditAction::make(),
             ])
             ->toolbarActions([

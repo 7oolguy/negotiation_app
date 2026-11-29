@@ -25,7 +25,11 @@
                 <dd><x-ui.badge :tone="DebtPresenter::statusTone($debt->status)">{{ DebtPresenter::statusLabel($debt->status) }}</x-ui.badge></dd>
                 @if ($hold = DebtPresenter::holdLabel($debt)) <dd class="mt-1 text-xs text-warning">{{ $hold }}</dd> @endif
             </div>
-            <div><dt class="text-sm text-muted">Valor original</dt><dd class="font-heading text-lg font-bold tabular-nums">{{ Money::brl($debt->totalAmountCents()) }}</dd></div>
+            <div>
+                <dt class="text-sm text-muted">Valor original</dt>
+                <dd class="font-heading text-lg font-bold tabular-nums">{{ Money::brl($debt->totalAmountCents()) }}</dd>
+                <dd class="text-xs text-muted tabular-nums">Principal {{ Money::brl((int) $debt->principal_cents) }} · juros {{ Money::brl((int) $debt->interest_cents) }} · multa {{ Money::brl((int) $debt->fine_cents) }} · correção {{ Money::brl((int) $debt->correction_cents) }}</dd>
+            </div>
             <div><dt class="text-sm text-muted">Recebido</dt><dd class="font-heading text-lg font-bold tabular-nums text-success">{{ Money::brl((int) $debt->paymentAllocations()->sum('amount_cents')) }}</dd></div>
             <div><dt class="text-sm text-muted">Saldo em aberto</dt><dd class="font-heading text-lg font-bold tabular-nums">{{ Money::brl($closed ? 0 : $debt->remainingCents()) }}</dd></div>
         </dl>
@@ -42,6 +46,7 @@
             <x-ui.button variant="secondary" type="button" wire:click="open('assign')">Atribuir cobrador</x-ui.button>
         @endif
         <x-ui.button variant="secondary" type="button" wire:click="open('task')">Nova tarefa</x-ui.button>
+        <x-ui.button variant="secondary" type="button" wire:click="open('report')">Informar pagamento externo</x-ui.button>
     </div>
 
     @if ($flash)
@@ -105,6 +110,24 @@
                         <label class="flex items-center gap-2 text-sm"><input type="checkbox" wire:model="activateIfReady" class="size-4 accent-primary"> Iniciar cobrança ativa se estiver "Pronta para Cobrança"</label>
                         <x-ui.textarea name="assignNotes" label="Observações" rows="2" wire:model="assignNotes" />
                         <div class="flex gap-2"><x-ui.button>Atribuir</x-ui.button><x-ui.button variant="ghost" type="button" wire:click="$set('panel', null)">Cancelar</x-ui.button></div>
+                    </form>
+                    @break
+
+                @case('report')
+                    <form wire:submit="reportPayment" class="space-y-4">
+                        <h2 class="font-semibold">Informar pagamento externo</h2>
+                        <p class="text-sm text-muted">Use quando o responsável diz que pagou direto à escola. Fica pendente até o financeiro conferir; comprovante sozinho não confirma o pagamento.</p>
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <x-ui.input name="reportAmount" label="Valor pago (R$)" placeholder="1.250,00" inputmode="decimal" wire:model="reportAmount" />
+                            <x-ui.input name="reportPaidOn" type="date" label="Data do pagamento" :max="today()->toDateString()" wire:model="reportPaidOn" />
+                        </div>
+                        <x-ui.select name="reportMethod" label="Forma" :options="\App\Livewire\Portal\Debts\Show::METHODS" placeholder="Não informar" wire:model="reportMethod" />
+                        <div class="space-y-1.5">
+                            <label for="reportEvidence" class="block text-sm font-medium">Comprovante (PDF ou imagem, até 5 MB)</label>
+                            <input id="reportEvidence" type="file" wire:model="reportEvidence" accept=".pdf,.jpg,.jpeg,.png,.webp" class="block w-full text-sm text-muted file:mr-3 file:rounded-bt file:border file:border-border file:bg-background file:px-3 file:py-1.5 file:text-foreground">
+                            @error('reportEvidence') <p class="text-sm text-danger">{{ $message }}</p> @enderror
+                        </div>
+                        <div class="flex gap-2"><x-ui.button wire:loading.attr="disabled">Enviar para conferência</x-ui.button><x-ui.button variant="ghost" type="button" wire:click="$set('panel', null)">Cancelar</x-ui.button></div>
                     </form>
                     @break
 
