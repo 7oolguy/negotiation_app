@@ -4,7 +4,9 @@ namespace App\Filament\Resources\Users\Schemas;
 
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Facades\Auth;
 
 class UserForm
 {
@@ -36,6 +38,12 @@ class UserForm
                     ->multiple()
                     ->preload()
                     ->searchable(),
+                Toggle::make('is_active')
+                    ->label('Ativo')
+                    ->helperText('Inativo: perde o acesso ao painel imediatamente, sem apagar o histórico. Usuários sem perfil, ou da escola sem escola vinculada, também ficam sem acesso.')
+                    ->default(true)
+                    // Avoid locking yourself out of the panel.
+                    ->disabled(fn ($record): bool => $record !== null && $record->is(Auth::user())),
             ]);
     }
 }

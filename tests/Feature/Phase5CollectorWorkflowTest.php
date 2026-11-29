@@ -17,6 +17,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\DebtLifecycleService;
 use Filament\Actions\Testing\TestAction;
+use Filament\Pages\Dashboard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -199,8 +200,9 @@ class Phase5CollectorWorkflowTest extends TestCase
             ->assertCanSeeTableRecords([$publicActionA])
             ->assertCanNotSeeTableRecords([$internalActionA]);
 
-        // Cannot forge School B debt URL.
-        $this->get(ViewDebt::getUrl(['record' => $debtB]))->assertForbidden();
+        // Own school debt opens; a forged School B debt URL is scoped out (404, no existence leak).
+        $this->get(ViewDebt::getUrl(['record' => $debtA]))->assertOk();
+        $this->get(ViewDebt::getUrl(['record' => $debtB]))->assertNotFound();
 
         // Evidence downloads: allowed for School A public, forbidden for School A internal & School B.
         $this->get(route('collection-actions.evidence', $publicActionA))->assertOk();
@@ -329,7 +331,7 @@ class Phase5CollectorWorkflowTest extends TestCase
         $this->actingAs($admin);
 
         // Smoke-check Dashboard (with TodaysCollectionTasksWidget) and Collector Workspace Livewire pages.
-        Livewire::test(\Filament\Pages\Dashboard::class)->assertOk();
+        Livewire::test(Dashboard::class)->assertOk();
         Livewire::test(CollectorWorkspace::class)->assertOk();
 
         Livewire::test(ViewDebt::class, ['record' => $debt->getRouteKey()])

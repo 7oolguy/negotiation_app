@@ -65,9 +65,12 @@ class CrossSchoolIsolationTest extends TestCase
 
         $this->actingAs($userA);
 
-        // Forged School B URLs are forbidden (403) and Livewire route binding scopes out School B.
-        $this->get(ViewSchool::getUrl(['record' => $schoolB]))->assertForbidden();
-        $this->get(EditSchool::getUrl(['record' => $schoolB]))->assertForbidden();
+        // Own school opens (read-only: edit is forbidden); forged School B URLs are scoped out
+        // of route binding, so they 404 without revealing that the record exists.
+        $this->get(ViewSchool::getUrl(['record' => $schoolA]))->assertOk();
+        $this->get(EditSchool::getUrl(['record' => $schoolA]))->assertForbidden();
+        $this->get(ViewSchool::getUrl(['record' => $schoolB]))->assertNotFound();
+        $this->get(EditSchool::getUrl(['record' => $schoolB]))->assertNotFound();
 
         Livewire::test(ViewSchool::class, ['record' => $schoolB->getRouteKey()])->assertNotFound();
     }
