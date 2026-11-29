@@ -82,12 +82,12 @@
 ## Phase 7 — Payments & Reconciliation (Option A: Direct to School)
 *Issue Pix/boleto to the school's beneficiary account and reconcile every cent idempotently.*
 
-- [ ] Create `school_payment_accounts` (PSP onboarding ref, beneficiary verification status per school/legal entity)
-- [ ] Define `PaymentProviderInterface` adapter (sandbox-first; no live credentials)
-- [ ] Create `payment_charges`, `provider_webhook_events` (unique idempotency key), `payment_transactions`, `payment_allocations`, and `external_payment_reports`
-- [ ] Build Payment Reconciliation Service (db transactions: distinguish charge created ≠ confirmed ≠ settled; handle partial payments, multi-debt allocations, and reversals/refunds safely)
+- [x] Create `school_payment_accounts` (PSP onboarding ref, beneficiary verification status per school/legal entity)
+- [x] Define `PaymentProviderInterface` adapter (sandbox-first; no live credentials)
+- [x] Create `payment_charges`, `provider_webhook_events` (unique idempotency key), `payment_transactions`, `payment_allocations`, and `external_payment_reports`
+- [x] Build Payment Reconciliation Service (db transactions: distinguish charge created ≠ confirmed ≠ settled; handle partial payments, multi-debt allocations, and reversals/refunds safely)
 - [ ] Build Payer Payment Page (minimalist, reassuring public route showing only specific payment instructions/Pix/boleto — zero admin/student data leak)
-- [ ] Add tests for repeated/out-of-order webhooks, partial balances, and multi-debt allocation math
+- [x] Add tests for repeated/out-of-order webhooks, partial balances, and multi-debt allocation math
 
 ---
 

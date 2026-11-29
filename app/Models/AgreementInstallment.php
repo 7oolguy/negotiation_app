@@ -55,6 +55,16 @@ class AgreementInstallment extends Model
         return $this->belongsTo(Agreement::class);
     }
 
+    public function totalCents(): int
+    {
+        return $this->amount_cents;
+    }
+
+    public function remainingCents(): int
+    {
+        return max(0, $this->amount_cents - $this->paid_cents);
+    }
+
     public function isEntry(): bool
     {
         return $this->installment_number === 0;

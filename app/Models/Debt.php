@@ -13,15 +13,22 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Debt extends Model
 {
-    use HasFactory, SoftDeletes, Auditable;
+    use Auditable, HasFactory, SoftDeletes;
 
     public const STATUS_IMPORTED = 'imported';
+
     public const STATUS_PENDING_VERIFICATION = 'pending_verification';
+
     public const STATUS_READY_FOR_COLLECTION = 'ready_for_collection';
+
     public const STATUS_ACTIVE_COLLECTION = 'active_collection';
+
     public const STATUS_NEGOTIATING = 'negotiating';
+
     public const STATUS_AGREED = 'agreed';
+
     public const STATUS_SETTLED = 'settled';
+
     public const STATUS_WRITTEN_OFF = 'written_off';
 
     /** @var array<string, string> */
@@ -116,6 +123,37 @@ class Debt extends Model
     public function agreements(): HasMany
     {
         return $this->hasMany(Agreement::class);
+    }
+
+    public function paymentAllocations(): HasMany
+    {
+        return $this->hasMany(PaymentAllocation::class);
+    }
+
+    /**
+     * Agreement that payments should go to: a signed formal agreement or an
+     * approved promise. Null means payments go to the original installments.
+     */
+    public function activeAgreement(): ?Agreement
+    {
+        return $this->agreements()
+            ->where(fn (Builder $q) => $q
+                ->where(fn (Builder $q) => $q->where('kind', Agreement::KIND_AGREEMENT)->where('status', Agreement::STATUS_SIGNED))
+                ->orWhere(fn (Builder $q) => $q->where('kind', Agreement::KIND_PROMISE)->where('status', Agreement::STATUS_APPROVED)))
+            ->latest('id')
+            ->first();
+    }
+
+    /**
+     * Net cents applied against the debt total (allocations without an
+     * installment, used only for debts imported without installments).
+     */
+    public function paidAgainstTotalCents(): int
+    {
+        return (int) $this->paymentAllocations()
+            ->whereNull('debt_installment_id')
+            ->whereNull('agreement_installment_id')
+            ->sum('amount_cents');
     }
 
     public function totalAmountCents(): int
