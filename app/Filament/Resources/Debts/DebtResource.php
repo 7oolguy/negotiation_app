@@ -10,8 +10,11 @@ use App\Filament\Resources\Debts\RelationManagers\AgreementsRelationManager;
 use App\Filament\Resources\Debts\RelationManagers\AssignmentsRelationManager;
 use App\Filament\Resources\Debts\RelationManagers\CollectionActionsRelationManager;
 use App\Filament\Resources\Debts\RelationManagers\CollectionTasksRelationManager;
+use App\Filament\Resources\Debts\RelationManagers\ExtrajudicialNoticesRelationManager;
+use App\Filament\Resources\Debts\RelationManagers\JudicialCasesRelationManager;
 use App\Filament\Resources\Debts\RelationManagers\PaymentAllocationsRelationManager;
 use App\Filament\Resources\Debts\RelationManagers\PaymentChargesRelationManager;
+use App\Filament\Resources\Debts\RelationManagers\SerasaRecordsRelationManager;
 use App\Filament\Resources\Debts\Schemas\DebtForm;
 use App\Filament\Resources\Debts\Schemas\DebtInfolist;
 use App\Filament\Resources\Debts\Tables\DebtsTable;
@@ -63,6 +66,9 @@ class DebtResource extends Resource
             PaymentAllocationsRelationManager::class,
             CollectionTasksRelationManager::class,
             AssignmentsRelationManager::class,
+            SerasaRecordsRelationManager::class,
+            ExtrajudicialNoticesRelationManager::class,
+            JudicialCasesRelationManager::class,
         ];
     }
 

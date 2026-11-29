@@ -106,10 +106,10 @@
 ## Phase 9 — Legal Escalation (Serasa, Extrajudicial, Judicial)
 *Handle cases that don't resolve in friendly collection.*
 
-- [ ] Create `serasa_records` (analysis, supporting evidence, approval, inclusion/exclusion dates, or justification for skipping)
-- [ ] Create `extrajudicial_notices` (document checklist, notice generation/upload, delivery tracking, response deadline)
-- [ ] Create `judicial_cases` (explicitly separate `judicial_review` from actual `court_filing`, lawyer, court number, deadlines, expenses, hearings, closure)
-- [ ] Build Legal Workspace in Filament (pending reviews, expiring deadlines widget)
+- [x] Create `serasa_records` (analysis, supporting evidence, approval, inclusion/exclusion dates, or justification for skipping)
+- [x] Create `extrajudicial_notices` (document checklist, notice generation/upload, delivery tracking, response deadline)
+- [x] Create `judicial_cases` (explicitly separate `judicial_review` from actual `court_filing`, lawyer, court number, deadlines, expenses, hearings, closure)
+- [x] Build Legal Workspace in Filament (pending reviews, expiring deadlines widget)
 
 ---
 
