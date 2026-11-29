@@ -41,6 +41,22 @@ class SchoolPaymentAccount extends Model
         return ['verified_at' => 'datetime'];
     }
 
+    /**
+     * Changing who receives the money invalidates a previous verification:
+     * the account must be verified again before new charges.
+     */
+    protected static function booted(): void
+    {
+        static::updating(function (self $account): void {
+            if ($account->isDirty(['provider', 'provider_account_ref', 'beneficiary_document', 'beneficiary_name', 'school_id', 'legal_entity_id'])
+                && ! $account->isDirty('verification_status')) {
+                $account->verification_status = self::STATUS_PENDING;
+                $account->verified_by = null;
+                $account->verified_at = null;
+            }
+        });
+    }
+
     public function legalEntity(): BelongsTo
     {
         return $this->belongsTo(LegalEntity::class);

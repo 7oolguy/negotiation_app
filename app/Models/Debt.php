@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -123,6 +124,29 @@ class Debt extends Model
     public function agreements(): HasMany
     {
         return $this->hasMany(Agreement::class);
+    }
+
+    /** Charges covering this debt; pivot amount_cents is this debt's share. */
+    public function paymentCharges(): BelongsToMany
+    {
+        return $this->belongsToMany(PaymentCharge::class, 'payment_charge_items')
+            ->withPivot(['amount_cents', 'agreement_installment_id', 'position'])
+            ->withTimestamps();
+    }
+
+    public function externalPaymentReports(): HasMany
+    {
+        return $this->hasMany(ExternalPaymentReport::class);
+    }
+
+    /** Open balance: original installments, or the debt total minus payments against it when none exist. */
+    public function remainingCents(): int
+    {
+        $installments = $this->installments()->get();
+
+        return $installments->isEmpty()
+            ? max(0, $this->totalAmountCents() - $this->paidAgainstTotalCents())
+            : (int) $installments->sum(fn (DebtInstallment $i) => $i->remainingCents());
     }
 
     public function paymentAllocations(): HasMany
