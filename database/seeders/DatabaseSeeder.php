@@ -29,6 +29,9 @@ class DatabaseSeeder extends Seeder
             '--no-interaction' => true,
         ]);
 
+        // Operational roles first; super_admin then gets every permission that exists.
+        $this->call(RolesAndPermissionsSeeder::class);
+
         $superAdminRole = Role::firstOrCreate(['name' => 'super_admin']);
         $superAdminRole->syncPermissions(Permission::all());
 
