@@ -11,6 +11,12 @@ use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\SchoolStatementCsvController;
 use App\Http\Controllers\SchoolStatementPdfController;
 use App\Http\Controllers\StaffHomeController;
+use App\Livewire\Portal\Dashboard as PortalDashboard;
+use App\Livewire\Portal\Debts\Index as PortalDebts;
+use App\Livewire\Portal\Debts\Show as PortalDebt;
+use App\Livewire\Portal\Invoices\Index as PortalInvoices;
+use App\Livewire\Portal\Invoices\Show as PortalInvoice;
+use App\Livewire\Portal\Statement as PortalStatement;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -63,6 +69,11 @@ Route::middleware(['auth', 'area:staff'])->prefix('app')->name('app.')->group(fu
 });
 
 Route::middleware(['auth', 'area:portal'])->prefix('portal')->name('portal.')->group(function (): void {
-    Route::view('/', 'portal.dashboard')->name('dashboard');
+    Route::get('/', PortalDashboard::class)->name('dashboard');
+    Route::get('/dividas', PortalDebts::class)->name('debts.index');
+    Route::get('/dividas/{debt}', PortalDebt::class)->name('debts.show');
+    Route::get('/faturas', PortalInvoices::class)->name('invoices.index');
+    Route::get('/faturas/{invoice}', PortalInvoice::class)->name('invoices.show');
+    Route::get('/prestacao-de-contas', PortalStatement::class)->name('statement');
     Route::view('/conta', 'portal.account')->name('account');
 });
