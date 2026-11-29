@@ -14,6 +14,11 @@ use App\Http\Controllers\StaffHomeController;
 use App\Livewire\App\CollectorDesk;
 use App\Livewire\App\Debts\Index as StaffDebts;
 use App\Livewire\App\Debts\Show as StaffDebt;
+use App\Livewire\App\Finance\Attributions as FinanceAttributions;
+use App\Livewire\App\Finance\Commissions as FinanceCommissions;
+use App\Livewire\App\Finance\ExternalPayments as FinanceExternalPayments;
+use App\Livewire\App\Finance\Invoices\Index as FinanceInvoices;
+use App\Livewire\App\Finance\Invoices\Show as FinanceInvoice;
 use App\Livewire\App\Legal\Cases\Index as JudicialCases;
 use App\Livewire\App\Legal\Cases\Show as JudicialCaseShow;
 use App\Livewire\App\Legal\Desk as LegalDesk;
@@ -77,6 +82,11 @@ Route::middleware(['auth', 'area:staff'])->prefix('app')->name('app.')->group(fu
     Route::get('/juridico', LegalDesk::class)->name('legal.desk');
     Route::get('/juridico/casos', JudicialCases::class)->name('legal.cases.index');
     Route::get('/juridico/casos/{case}', JudicialCaseShow::class)->name('legal.cases.show');
+    Route::get('/financeiro/atribuicoes', FinanceAttributions::class)->name('finance.attributions');
+    Route::get('/financeiro/pagamentos-diretos', FinanceExternalPayments::class)->name('finance.external-payments');
+    Route::get('/financeiro/comissoes', FinanceCommissions::class)->name('finance.commissions');
+    Route::get('/financeiro/faturas', FinanceInvoices::class)->name('finance.invoices.index');
+    Route::get('/financeiro/faturas/{invoice}', FinanceInvoice::class)->name('finance.invoices.show');
     Route::view('/conta', 'app.account')->name('account');
 });
 

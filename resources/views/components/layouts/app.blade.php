@@ -7,7 +7,12 @@
             <div class="flex h-full flex-col gap-6 p-4">
                 <a href="{{ route('app.dashboard') }}" class="font-heading text-xl font-bold tracking-tight">BomTrato</a>
                 <nav class="flex flex-col gap-1" aria-label="Principal">
+                    @php $previousGroup = null; @endphp
                     @foreach (\App\Support\StaffNavigation::for(auth()->user()) as $item)
+                        @if ($item['group'] && $item['group'] !== $previousGroup)
+                            <p class="mt-4 px-3 text-xs font-medium uppercase tracking-wide text-muted">{{ $item['group'] }}</p>
+                        @endif
+                        @php $previousGroup = $item['group']; @endphp
                         <x-ui.nav-link :href="$item['url']" :active="$item['active']">{{ $item['label'] }}</x-ui.nav-link>
                     @endforeach
                 </nav>

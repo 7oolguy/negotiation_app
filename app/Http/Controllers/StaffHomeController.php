@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Filament\Pages\CollectorWorkspace;
 use App\Filament\Pages\LegalWorkspace;
 use App\Filament\Pages\ManagerReports;
-use App\Filament\Resources\AttributionDecisions\AttributionDecisionResource;
+use App\Models\AttributionDecision;
 use Illuminate\Contracts\View\View;
 
 /**
@@ -22,7 +22,7 @@ class StaffHomeController extends Controller
             ['label' => 'Mesa do Jurídico', 'description' => 'Decisões pendentes e prazos.',
                 'allowed' => fn () => LegalWorkspace::canAccess(), 'url' => fn () => route('app.legal.desk')],
             ['label' => 'Atribuição de recuperações', 'description' => 'Fila do financeiro para comissão.',
-                'allowed' => fn () => AttributionDecisionResource::canViewAny(), 'url' => fn () => AttributionDecisionResource::getUrl(panel: 'admin')],
+                'allowed' => fn () => auth()->user()->can('viewAny', AttributionDecision::class), 'url' => fn () => route('app.finance.attributions')],
             ['label' => 'Relatórios gerenciais', 'description' => 'Canais, recuperação, produtividade e aging.',
                 'allowed' => fn () => ManagerReports::canAccess(), 'url' => fn () => ManagerReports::getUrl(panel: 'admin')],
         ];
