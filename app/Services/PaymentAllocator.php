@@ -17,8 +17,10 @@ use Illuminate\Support\Collection;
  * Order of application for a debt:
  *   - active agreement (signed agreement / approved promise): its installments
  *     by number, starting with a specific installment when the charge names one;
- *   - otherwise the original debt installments by due date.
- * A debt is settled only when every target installment is fully paid.
+ *   - otherwise the original debt installments by due date;
+ *   - a debt with no installments at all takes the money against its total
+ *     (allocation rows with no installment), capped at what is still owed.
+ * A debt is settled only when every target installment (or the total) is fully paid.
  */
 class PaymentAllocator
 {
@@ -35,6 +37,10 @@ class PaymentAllocator
         if ($agreement === null || ! $this->isActive($agreement)) {
             $agreement = $debt->activeAgreement();
             $preferred = null;
+        }
+
+        if ($agreement === null && ! $debt->installments()->exists()) {
+            return $this->allocateToDebtTotal($transaction, $debt, $capCents);
         }
 
         $allocated = 0;
@@ -66,6 +72,28 @@ class PaymentAllocator
         }
 
         return $allocated;
+    }
+
+    /** Whole-debt allocation for debts imported without installments. */
+    private function allocateToDebtTotal(PaymentTransaction $transaction, Debt $debt, int $capCents): int
+    {
+        // Lock the debt row: the "still owed" figure is read and written in the same transaction.
+        $debt = Debt::query()->whereKey($debt->getKey())->lockForUpdate()->firstOrFail();
+        $amount = min($capCents, max(0, $debt->totalAmountCents() - $debt->paidAgainstTotalCents()));
+
+        if ($amount <= 0) {
+            return 0;
+        }
+
+        PaymentAllocation::create([
+            'payment_transaction_id' => $transaction->getKey(),
+            'debt_id' => $debt->getKey(),
+            'amount_cents' => $amount,
+        ]);
+
+        $this->settleIfFullyPaid($debt, null);
+
+        return $amount;
     }
 
     /**
@@ -107,7 +135,9 @@ class PaymentAllocator
             ]);
 
             $target = $allocation->agreementInstallment ?? $allocation->debtInstallment;
-            $this->applyToTarget($target, -$amount);
+            if ($target !== null) {
+                $this->applyToTarget($target, -$amount);
+            }
 
             $touchedDebts[$allocation->debt_id] = $target instanceof AgreementInstallment ? $target->agreement : null;
             $remaining -= $amount;
@@ -167,7 +197,11 @@ class PaymentAllocator
             }
 
             $agreement->update(['status' => Agreement::STATUS_COMPLETED, 'closed_at' => now(), 'close_reason' => 'Todas as parcelas pagas.']);
-        } elseif (! $debt->installments()->exists() || $debt->installments()->where('status', '!=', 'paid')->exists()) {
+        } elseif ($debt->installments()->exists()) {
+            if ($debt->installments()->where('status', '!=', 'paid')->exists()) {
+                return;
+            }
+        } elseif ($debt->paidAgainstTotalCents() < $debt->totalAmountCents()) {
             return;
         }
 
