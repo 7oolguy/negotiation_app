@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Filament\Pages\CollectorWorkspace;
+use App\Models\Debt;
 use App\Models\User;
 
 /**
@@ -15,6 +17,8 @@ class StaffNavigation
     {
         $items = [
             ['label' => 'Início', 'route' => 'app.dashboard', 'visible' => true],
+            ['label' => 'Mesa do Cobrador', 'route' => 'app.desk', 'visible' => CollectorWorkspace::canAccess()],
+            ['label' => 'Dívidas', 'route' => 'app.debts.index', 'visible' => $user->can('viewAny', Debt::class), 'match' => 'app.debts.*'],
         ];
 
         return collect($items)
@@ -22,7 +26,7 @@ class StaffNavigation
             ->map(fn (array $item): array => [
                 'label' => $item['label'],
                 'url' => route($item['route']),
-                'active' => request()->routeIs($item['route']),
+                'active' => request()->routeIs($item['match'] ?? $item['route']),
             ])
             ->values()
             ->all();

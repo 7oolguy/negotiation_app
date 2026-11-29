@@ -18,7 +18,7 @@ class StaffHomeController extends Controller
     {
         $desks = [
             ['label' => 'Mesa do Cobrador', 'description' => 'Carteira atribuída e tarefas do dia.',
-                'allowed' => fn () => CollectorWorkspace::canAccess(), 'url' => fn () => CollectorWorkspace::getUrl(panel: 'admin')],
+                'allowed' => fn () => CollectorWorkspace::canAccess(), 'url' => fn () => route('app.desk')],
             ['label' => 'Mesa do Jurídico', 'description' => 'Decisões pendentes e prazos.',
                 'allowed' => fn () => LegalWorkspace::canAccess(), 'url' => fn () => LegalWorkspace::getUrl(panel: 'admin')],
             ['label' => 'Atribuição de recuperações', 'description' => 'Fila do financeiro para comissão.',

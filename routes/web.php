@@ -11,6 +11,9 @@ use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\SchoolStatementCsvController;
 use App\Http\Controllers\SchoolStatementPdfController;
 use App\Http\Controllers\StaffHomeController;
+use App\Livewire\App\CollectorDesk;
+use App\Livewire\App\Debts\Index as StaffDebts;
+use App\Livewire\App\Debts\Show as StaffDebt;
 use App\Livewire\Portal\Dashboard as PortalDashboard;
 use App\Livewire\Portal\Debts\Index as PortalDebts;
 use App\Livewire\Portal\Debts\Show as PortalDebt;
@@ -65,6 +68,9 @@ Route::get('/pagar/{token}', PayerPaymentController::class)
 // Custom web app (Fortify auth). Filament (/admin) stays as the admin back-office.
 Route::middleware(['auth', 'area:staff'])->prefix('app')->name('app.')->group(function (): void {
     Route::get('/', StaffHomeController::class)->name('dashboard');
+    Route::get('/mesa', CollectorDesk::class)->name('desk');
+    Route::get('/dividas', StaffDebts::class)->name('debts.index');
+    Route::get('/dividas/{debt}', StaffDebt::class)->name('debts.show');
     Route::view('/conta', 'app.account')->name('account');
 });
 
