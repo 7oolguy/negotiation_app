@@ -45,7 +45,7 @@ class PaymentAllocationsRelationManager extends RelationManager
                             ? 'Entrada do acordo'
                             : "Parcela {$r->agreementInstallment->installment_number} do acordo",
                         $r->debtInstallment !== null => "Parcela original {$r->debtInstallment->installment_number}",
-                        default => '—',
+                        default => 'Total da dívida',
                     }),
                 TextColumn::make('transaction.status')->label('Situação')
                     ->formatStateUsing(fn (string $state): string => $state === PaymentTransaction::STATUS_SETTLED ? 'Liquidado' : 'Confirmado'),
