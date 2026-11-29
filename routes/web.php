@@ -5,10 +5,11 @@ use App\Http\Controllers\CollectionEvidenceController;
 use App\Http\Controllers\CommissionInvoiceCsvController;
 use App\Http\Controllers\CommissionInvoicePdfController;
 use App\Http\Controllers\ExternalPaymentEvidenceController;
+use App\Http\Controllers\LegalDocumentController;
 use App\Http\Controllers\PayerPaymentController;
+use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\SchoolStatementCsvController;
 use App\Http\Controllers\SchoolStatementPdfController;
-use App\Http\Controllers\PaymentWebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -36,6 +37,12 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/school-statements/{school}/{month}/pdf', SchoolStatementPdfController::class)
         ->name('school-statements.pdf');
+
+    Route::get('/legal/serasa/{record}/evidence', [LegalDocumentController::class, 'serasaEvidence'])
+        ->name('legal.serasa-evidence');
+
+    Route::get('/legal/notices/{notice}/document', [LegalDocumentController::class, 'notice'])
+        ->name('legal.notice-document');
 });
 
 // PSP notifications: no session/CSRF (excluded in bootstrap/app.php), signature checked by the adapter.

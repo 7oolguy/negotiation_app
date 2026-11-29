@@ -134,6 +134,21 @@ class Debt extends Model
             ->withTimestamps();
     }
 
+    public function serasaRecords(): HasMany
+    {
+        return $this->hasMany(SerasaRecord::class);
+    }
+
+    public function extrajudicialNotices(): HasMany
+    {
+        return $this->hasMany(ExtrajudicialNotice::class);
+    }
+
+    public function judicialCases(): HasMany
+    {
+        return $this->hasMany(JudicialCase::class);
+    }
+
     public function externalPaymentReports(): HasMany
     {
         return $this->hasMany(ExternalPaymentReport::class);
