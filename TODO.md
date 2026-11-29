@@ -126,10 +126,10 @@
 ## Phase 11 — Hardening & Pilot Readiness
 *Verify security, math, and LGPD compliance before real data.*
 
-- [ ] Full authorization & cross-school penetration test suite
-- [ ] Concurrency & idempotency tests for payment allocations and month-end closing
-- [ ] Verify private disk downloads use signed/authorized controller routes (no public storage leaks)
-- [ ] Backup & restore dry-run on SQLite / target production DB
+- [x] Full authorization & cross-school penetration test suite (`Phase11AuthorizationMatrixTest`)
+- [x] Concurrency & idempotency tests for payment allocations and month-end closing (`Phase11ConcurrencyTest`)
+- [x] Verify private disk downloads use signed/authorized controller routes (no public storage leaks)
+- [ ] Backup & restore dry-run on SQLite / target production DB — SQLite done (`bomtrato:backup`, `bomtrato:backup-verify`); production DB pending its choice
 - [ ] Legal & accounting sign-off on commercial contract rules + PSP sandbox-to-production checklist
 - [x] Implement `FilamentUser::canAccessPanel()` on `User` (block inactive/unassigned users from `/admin` before production)
 
