@@ -65,9 +65,12 @@ class CrossSchoolIsolationTest extends TestCase
 
         $this->actingAs($userA);
 
-        // Forged School B URLs are forbidden (403) and Livewire route binding scopes out School B.
+        // School users never enter /admin (they use the /escola portal), even for their own school.
+        $this->get(ViewSchool::getUrl(['record' => $schoolA]))->assertForbidden();
         $this->get(ViewSchool::getUrl(['record' => $schoolB]))->assertForbidden();
         $this->get(EditSchool::getUrl(['record' => $schoolB]))->assertForbidden();
+
+        // Defense in depth: the admin resource itself still scopes School B out of route binding.
 
         Livewire::test(ViewSchool::class, ['record' => $schoolB->getRouteKey()])->assertNotFound();
     }

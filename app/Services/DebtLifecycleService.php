@@ -131,6 +131,37 @@ class DebtLifecycleService
         });
     }
 
+    /**
+     * Reopen a settled debt because a confirmed payment was refunded or
+     * reversed. Kept out of ALLOWED_TRANSITIONS on purpose: settlement can
+     * only be undone by money leaving, never by a manual status change.
+     */
+    public function reopenAfterReversal(Debt $debt, string $targetStatus, ?string $reason = null): Debt
+    {
+        if ($debt->status !== Debt::STATUS_SETTLED) {
+            throw new DomainException('Somente dívidas quitadas podem ser reabertas por estorno.');
+        }
+
+        if (! in_array($targetStatus, [Debt::STATUS_ACTIVE_COLLECTION, Debt::STATUS_NEGOTIATING, Debt::STATUS_AGREED], true)) {
+            throw new InvalidArgumentException("Status inválido para reabertura: {$targetStatus}.");
+        }
+
+        return DB::transaction(function () use ($debt, $targetStatus, $reason): Debt {
+            $debt->status = $targetStatus;
+            $debt->save();
+
+            AuditLogger::log(
+                event: 'debt_reopened_after_reversal',
+                auditable: $debt,
+                oldValues: ['status' => Debt::STATUS_SETTLED],
+                newValues: ['status' => $targetStatus],
+                metadata: array_filter(['actor_id' => Auth::id(), 'reason' => $reason]),
+            );
+
+            return $debt->refresh();
+        });
+    }
+
     public function placeHold(
         Debt $debt,
         string $holdType,

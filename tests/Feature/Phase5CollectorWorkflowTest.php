@@ -17,6 +17,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\DebtLifecycleService;
 use Filament\Actions\Testing\TestAction;
+use Filament\Pages\Dashboard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -199,7 +200,9 @@ class Phase5CollectorWorkflowTest extends TestCase
             ->assertCanSeeTableRecords([$publicActionA])
             ->assertCanNotSeeTableRecords([$internalActionA]);
 
-        // Cannot forge School B debt URL.
+        // School users never enter /admin (portal only); cross-school scoping of the
+        // portal itself is covered over HTTP in SchoolPortalTest.
+        $this->get(ViewDebt::getUrl(['record' => $debtA]))->assertForbidden();
         $this->get(ViewDebt::getUrl(['record' => $debtB]))->assertForbidden();
 
         // Evidence downloads: allowed for School A public, forbidden for School A internal & School B.
@@ -329,7 +332,7 @@ class Phase5CollectorWorkflowTest extends TestCase
         $this->actingAs($admin);
 
         // Smoke-check Dashboard (with TodaysCollectionTasksWidget) and Collector Workspace Livewire pages.
-        Livewire::test(\Filament\Pages\Dashboard::class)->assertOk();
+        Livewire::test(Dashboard::class)->assertOk();
         Livewire::test(CollectorWorkspace::class)->assertOk();
 
         Livewire::test(ViewDebt::class, ['record' => $debt->getRouteKey()])

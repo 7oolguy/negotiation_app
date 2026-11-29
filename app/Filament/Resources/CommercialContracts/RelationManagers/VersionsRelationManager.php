@@ -51,7 +51,7 @@ class VersionsRelationManager extends RelationManager
                     ->label('Fixed fee (centavos)')
                     ->numeric()
                     ->minValue(0),
-                TextInput::make('attibution_window_days')
+                TextInput::make('attribution_window_days')
                     ->numeric()
                     ->minValue(0),
                 Select::make('psp_fee_treatment')
@@ -61,7 +61,7 @@ class VersionsRelationManager extends RelationManager
                         'absorb_by_system' => 'Absorb by System',
                         'split' => 'Split',
                     ]),
-                TextInput::make('billing_closing_days')
+                TextInput::make('billing_closing_day')
                     ->numeric()
                     ->minValue(1)
                     ->maxValue(31),
@@ -77,6 +77,8 @@ class VersionsRelationManager extends RelationManager
                 KeyValue::make('rate_tiers')
                     ->columnSpanFull(),
                 KeyValue::make('approval_rules')
+                    // Keys read by AgreementService; a missing key sends proposals to manager approval.
+                    ->helperText('Chaves de negociação: max_discount_bps (desconto máx., 100 = 1%), max_installments (parcelas máx.), min_entry_bps (entrada mín., 100 = 1%). Sem limite configurado, a proposta exige aprovação do gestor.')
                     ->columnSpanFull(),
             ]);
     }

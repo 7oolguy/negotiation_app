@@ -7,21 +7,29 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Debt extends Model
 {
-    use HasFactory, SoftDeletes, Auditable;
+    use Auditable, HasFactory, SoftDeletes;
 
     public const STATUS_IMPORTED = 'imported';
+
     public const STATUS_PENDING_VERIFICATION = 'pending_verification';
+
     public const STATUS_READY_FOR_COLLECTION = 'ready_for_collection';
+
     public const STATUS_ACTIVE_COLLECTION = 'active_collection';
+
     public const STATUS_NEGOTIATING = 'negotiating';
+
     public const STATUS_AGREED = 'agreed';
+
     public const STATUS_SETTLED = 'settled';
+
     public const STATUS_WRITTEN_OFF = 'written_off';
 
     /** @var array<string, string> */
@@ -111,6 +119,65 @@ class Debt extends Model
     public function collectionTasks(): HasMany
     {
         return $this->hasMany(CollectionTask::class);
+    }
+
+    public function agreements(): HasMany
+    {
+        return $this->hasMany(Agreement::class);
+    }
+
+    /** Charges covering this debt; pivot amount_cents is this debt's share. */
+    public function paymentCharges(): BelongsToMany
+    {
+        return $this->belongsToMany(PaymentCharge::class, 'payment_charge_items')
+            ->withPivot(['amount_cents', 'agreement_installment_id', 'position'])
+            ->withTimestamps();
+    }
+
+    public function externalPaymentReports(): HasMany
+    {
+        return $this->hasMany(ExternalPaymentReport::class);
+    }
+
+    /** Open balance: original installments, or the debt total minus payments against it when none exist. */
+    public function remainingCents(): int
+    {
+        $installments = $this->installments()->get();
+
+        return $installments->isEmpty()
+            ? max(0, $this->totalAmountCents() - $this->paidAgainstTotalCents())
+            : (int) $installments->sum(fn (DebtInstallment $i) => $i->remainingCents());
+    }
+
+    public function paymentAllocations(): HasMany
+    {
+        return $this->hasMany(PaymentAllocation::class);
+    }
+
+    /**
+     * Agreement that payments should go to: a signed formal agreement or an
+     * approved promise. Null means payments go to the original installments.
+     */
+    public function activeAgreement(): ?Agreement
+    {
+        return $this->agreements()
+            ->where(fn (Builder $q) => $q
+                ->where(fn (Builder $q) => $q->where('kind', Agreement::KIND_AGREEMENT)->where('status', Agreement::STATUS_SIGNED))
+                ->orWhere(fn (Builder $q) => $q->where('kind', Agreement::KIND_PROMISE)->where('status', Agreement::STATUS_APPROVED)))
+            ->latest('id')
+            ->first();
+    }
+
+    /**
+     * Net cents applied against the debt total (allocations without an
+     * installment, used only for debts imported without installments).
+     */
+    public function paidAgainstTotalCents(): int
+    {
+        return (int) $this->paymentAllocations()
+            ->whereNull('debt_installment_id')
+            ->whereNull('agreement_installment_id')
+            ->sum('amount_cents');
     }
 
     public function totalAmountCents(): int

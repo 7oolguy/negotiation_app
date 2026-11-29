@@ -1,6 +1,14 @@
 <?php
 
+use App\Http\Controllers\AgreementEvidenceController;
 use App\Http\Controllers\CollectionEvidenceController;
+use App\Http\Controllers\CommissionInvoiceCsvController;
+use App\Http\Controllers\CommissionInvoicePdfController;
+use App\Http\Controllers\ExternalPaymentEvidenceController;
+use App\Http\Controllers\PayerPaymentController;
+use App\Http\Controllers\SchoolStatementCsvController;
+use App\Http\Controllers\SchoolStatementPdfController;
+use App\Http\Controllers\PaymentWebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -10,4 +18,32 @@ Route::get('/', function () {
 Route::middleware('auth')->group(function (): void {
     Route::get('/collection-actions/{collectionAction}/evidence', CollectionEvidenceController::class)
         ->name('collection-actions.evidence');
+
+    Route::get('/agreements/{agreement}/evidence', AgreementEvidenceController::class)
+        ->name('agreements.evidence');
+
+    Route::get('/external-payments/{report}/evidence', ExternalPaymentEvidenceController::class)
+        ->name('external-payments.evidence');
+
+    Route::get('/commission-invoices/{invoice}/csv', CommissionInvoiceCsvController::class)
+        ->name('commission-invoices.csv');
+
+    Route::get('/commission-invoices/{invoice}/pdf', CommissionInvoicePdfController::class)
+        ->name('commission-invoices.pdf');
+
+    Route::get('/school-statements/{school}/{month}/csv', SchoolStatementCsvController::class)
+        ->name('school-statements.csv');
+
+    Route::get('/school-statements/{school}/{month}/pdf', SchoolStatementPdfController::class)
+        ->name('school-statements.pdf');
 });
+
+// PSP notifications: no session/CSRF (excluded in bootstrap/app.php), signature checked by the adapter.
+Route::post('/webhooks/payments/{provider}', PaymentWebhookController::class)
+    ->middleware('throttle:120,1')
+    ->name('webhooks.payments');
+
+// Public payer page: opaque token, shows only that charge's payment instructions.
+Route::get('/pagar/{token}', PayerPaymentController::class)
+    ->middleware('throttle:30,1')
+    ->name('payer.charge');

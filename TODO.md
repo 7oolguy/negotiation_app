@@ -72,34 +72,34 @@
 ## Phase 6 — Negotiations & Agreements
 *Turn active collections into structured, trackable agreements.*
 
-- [ ] Create `agreements` and `agreement_installments` migrations & models (original principal/fees, authorized discounts, entry payment, installment schedule, acceptance evidence)
-- [ ] Build Agreement Service: enforce state separation between **Promise**, **Signed Agreement**, and **Confirmed Payment**; keep original `debt_installments` immutable
-- [ ] Add Agreement builder/approval flow inside the Debt case view (respecting school-authorized discount/installment limits)
-- [ ] Add tests confirming promises/agreements alone never mark a debt settled or trigger commissions
+- [x] Create `agreements` and `agreement_installments` migrations & models (original principal/fees, authorized discounts, entry payment, installment schedule, acceptance evidence)
+- [x] Build Agreement Service: enforce state separation between **Promise**, **Signed Agreement**, and **Confirmed Payment**; keep original `debt_installments` immutable
+- [x] Add Agreement builder/approval flow inside the Debt case view (respecting school-authorized discount/installment limits)
+- [x] Add tests confirming promises/agreements alone never mark a debt settled or trigger commissions
 
 ---
 
 ## Phase 7 — Payments & Reconciliation (Option A: Direct to School)
 *Issue Pix/boleto to the school's beneficiary account and reconcile every cent idempotently.*
 
-- [ ] Create `school_payment_accounts` (PSP onboarding ref, beneficiary verification status per school/legal entity)
-- [ ] Define `PaymentProviderInterface` adapter (sandbox-first; no live credentials)
-- [ ] Create `payment_charges`, `provider_webhook_events` (unique idempotency key), `payment_transactions`, `payment_allocations`, and `external_payment_reports`
-- [ ] Build Payment Reconciliation Service (db transactions: distinguish charge created ≠ confirmed ≠ settled; handle partial payments, multi-debt allocations, and reversals/refunds safely)
-- [ ] Build Payer Payment Page (minimalist, reassuring public route showing only specific payment instructions/Pix/boleto — zero admin/student data leak)
-- [ ] Add tests for repeated/out-of-order webhooks, partial balances, and multi-debt allocation math
+- [x] Create `school_payment_accounts` (PSP onboarding ref, beneficiary verification status per school/legal entity)
+- [x] Define `PaymentProviderInterface` adapter (sandbox-first; no live credentials)
+- [x] Create `payment_charges`, `provider_webhook_events` (unique idempotency key), `payment_transactions`, `payment_allocations`, and `external_payment_reports`
+- [x] Build Payment Reconciliation Service (db transactions: distinguish charge created ≠ confirmed ≠ settled; handle partial payments, multi-debt allocations, and reversals/refunds safely)
+- [x] Build Payer Payment Page (minimalist, reassuring public route showing only specific payment instructions/Pix/boleto — zero admin/student data leak)
+- [x] Add tests for repeated/out-of-order webhooks, partial balances, and multi-debt allocation math
 
 ---
 
 ## Phase 8 — Attribution, Commission Ledger & Monthly Billing
 *Prove collection attribution, hold disputes, and invoice schools accurately.*
 
-- [ ] Create `attribution_decisions`, `attribution_evidence`, and `commission_disputes` migrations & models
-- [ ] Build Attribution Engine Service: evaluate verified `payment_allocations` against governing `contract_version` + documented `collection_actions`; enforce **manual approval required** for direct/external school payments
-- [ ] Create immutable `commission_entries` ledger (reversals/refunds create compensating negative entries, never deletes)
-- [ ] Create `commission_invoices` and `commission_invoice_lines` + Monthly Closing Service (idempotent retry, excludes `disputed` items on hold, prevents double-invoicing)
-- [ ] Build Finance Review Queue in Filament (external payments approval, disputed commissions, monthly closing & invoice export)
-- [ ] Add comprehensive unit/feature tests for every commission invariant
+- [x] Create `attribution_decisions`, `attribution_evidence`, and `commission_disputes` migrations & models
+- [x] Build Attribution Engine Service: evaluate verified `payment_allocations` against governing `contract_version` + documented `collection_actions`; enforce **manual approval required** for direct/external school payments
+- [x] Create immutable `commission_entries` ledger (reversals/refunds create compensating negative entries, never deletes)
+- [x] Create `commission_invoices` and `commission_invoice_lines` + Monthly Closing Service (idempotent retry, excludes `disputed` items on hold, prevents double-invoicing)
+- [x] Build Finance Review Queue in Filament (external payments approval, disputed commissions, monthly closing & invoice export)
+- [x] Add comprehensive unit/feature tests for every commission invariant
 
 ---
 
@@ -116,9 +116,9 @@
 ## Phase 10 — School Portal & Reporting
 *Give schools radical transparency without letting them touch operations.*
 
-- [ ] Create read-only School Portal view/panel (scoped strictly to user's school(s), `is_internal` notes stripped)
-- [ ] School dashboard: recovered vs. negotiated vs. open amounts, confirmed receipts, agreement progress
-- [ ] Monthly Financial Statement (*Prestação de Contas*) & Commission Invoice viewer + CSV/PDF export
+- [x] Create read-only School Portal view/panel (scoped strictly to user's school(s), `is_internal` notes stripped)
+- [x] School dashboard: recovered vs. negotiated vs. open amounts, confirmed receipts, agreement progress
+- [x] Monthly Financial Statement (*Prestação de Contas*) & Commission Invoice viewer + CSV/PDF export
 - [ ] Operational & Productivity reports for Managers (collections by channel, recovery rates, aging)
 
 ---
@@ -131,7 +131,7 @@
 - [ ] Verify private disk downloads use signed/authorized controller routes (no public storage leaks)
 - [ ] Backup & restore dry-run on SQLite / target production DB
 - [ ] Legal & accounting sign-off on commercial contract rules + PSP sandbox-to-production checklist
-- [ ] Implement `FilamentUser::canAccessPanel()` on `User` (block inactive/unassigned users from `/admin` before production)
+- [x] Implement `FilamentUser::canAccessPanel()` on `User` (block inactive/unassigned users from `/admin` before production)
 
 ---
 
