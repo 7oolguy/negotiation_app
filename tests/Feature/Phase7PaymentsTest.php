@@ -325,6 +325,47 @@ class Phase7PaymentsTest extends TestCase
         $this->assertThrows(fn () => $service->verifyExternalReport($report, 100000, $finance), DomainException::class, 'já foi analisado');
     }
 
+    public function test_debt_without_installments_is_paid_against_its_total_and_reopened_by_refund(): void
+    {
+        $debt = $this->debt();
+        $debt->installments()->delete(); // imported with totals only (R$ 2.000,00)
+        $charge = $this->charge([['debt' => $debt, 'amount_cents' => 200000]]);
+
+        $this->paid($charge, 120000, 'tx_1', 'evt_1');
+        $this->assertSame(120000, $debt->refresh()->paidAgainstTotalCents());
+        $this->assertSame(Debt::STATUS_ACTIVE_COLLECTION, $debt->status);
+
+        // Second payment overshoots: only the 80000 still owed is applied, 20000 stays unallocated.
+        $this->paid($charge, 100000, 'tx_2', 'evt_2');
+        $this->assertSame(200000, $debt->refresh()->paidAgainstTotalCents());
+        $this->assertSame(Debt::STATUS_SETTLED, $debt->status);
+        $this->assertSame(20000, PaymentTransaction::where('provider_transaction_id', 'tx_2')->value('unallocated_cents'));
+        $this->assertSame(0, PaymentAllocation::whereNotNull('debt_installment_id')->count());
+
+        // Refund 50000 of tx_2: 20000 from its unallocated part, 30000 reversed from the debt total.
+        $this->webhook(['id' => 'evt_r1', 'type' => 'payment_refunded', 'charge_id' => $charge->provider_charge_id,
+            'transaction_id' => 'rf_1', 'parent_transaction_id' => 'tx_2', 'amount_cents' => 50000])->assertOk();
+
+        $this->assertSame(170000, $debt->refresh()->paidAgainstTotalCents());
+        $this->assertSame(Debt::STATUS_ACTIVE_COLLECTION, $debt->status);
+    }
+
+    public function test_external_payment_on_debt_without_installments_settles_it(): void
+    {
+        $debt = $this->debt();
+        $debt->installments()->delete();
+
+        $tx = app(PaymentReconciliationService::class)->verifyExternalReport(
+            app(PaymentReconciliationService::class)->reportExternalPayment($debt, 200000, CarbonImmutable::yesterday(), $this->operator),
+            200000,
+            $this->user('finance'),
+            'Conferido no extrato.',
+        );
+
+        $this->assertSame(0, $tx->unallocated_cents);
+        $this->assertSame(Debt::STATUS_SETTLED, $debt->refresh()->status);
+    }
+
     public function test_allocations_are_append_only(): void
     {
         $debt = $this->debt();

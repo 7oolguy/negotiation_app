@@ -168,6 +168,18 @@ class Debt extends Model
             ->first();
     }
 
+    /**
+     * Net cents applied against the debt total (allocations without an
+     * installment, used only for debts imported without installments).
+     */
+    public function paidAgainstTotalCents(): int
+    {
+        return (int) $this->paymentAllocations()
+            ->whereNull('debt_installment_id')
+            ->whereNull('agreement_installment_id')
+            ->sum('amount_cents');
+    }
+
     public function totalAmountCents(): int
     {
         return (int) $this->principal_cents
