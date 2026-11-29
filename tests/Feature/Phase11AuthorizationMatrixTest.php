@@ -14,10 +14,10 @@ use App\Models\SerasaRecord;
 use App\Models\Student;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
-use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -42,6 +42,8 @@ class Phase11AuthorizationMatrixTest extends TestCase
         parent::setUp();
         $this->travelTo(CarbonImmutable::parse('2026-11-10 10:00'));
         Storage::fake('private');
+        // Same permissions a fresh deploy gets: the matrix checks the real baseline.
+        $this->seed(RolesAndPermissionsSeeder::class);
 
         $this->schoolA = School::factory()->create(['name' => 'Escola A']);
         $this->schoolB = School::factory()->create(['name' => 'Escola B']);
@@ -90,15 +92,7 @@ class Phase11AuthorizationMatrixTest extends TestCase
     private function user(string $role, ?School $school = null): User
     {
         $user = User::factory()->create();
-        $roleModel = Role::firstOrCreate(['name' => $role]);
-        // School viewers read their debts through these Shield permissions (as configured in Phase 5).
-        if ($role === 'school_viewer') {
-            foreach (['ViewAny:Debt', 'View:Debt'] as $permission) {
-                Permission::firstOrCreate(['name' => $permission]);
-            }
-            $roleModel->givePermissionTo(['ViewAny:Debt', 'View:Debt']);
-        }
-        $user->assignRole($roleModel);
+        $user->assignRole(Role::firstOrCreate(['name' => $role]));
         if ($school) {
             $user->schools()->attach($school);
         }
