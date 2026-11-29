@@ -1,5 +1,5 @@
 @php
-    use App\Filament\Support\Money;
+    use App\Support\Money;
     use App\Livewire\App\Finance\ExternalPayments;
     use App\Models\ExternalPaymentReport;
 @endphp

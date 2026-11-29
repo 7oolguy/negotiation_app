@@ -2,10 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Filament\School\Pages\MonthlyStatement;
-use App\Filament\School\Resources\CommissionInvoices\Pages\ListCommissionInvoices;
-use App\Filament\School\Resources\CommissionInvoices\Pages\ViewCommissionInvoice;
-use App\Filament\School\Resources\CommissionInvoices\RelationManagers\LinesRelationManager;
+use App\Livewire\Portal\Invoices\Index as PortalInvoices;
+use App\Livewire\Portal\Invoices\Show as PortalInvoice;
+use App\Livewire\Portal\Statement;
 use App\Models\AttributionDecision;
 use App\Models\CollectionAction;
 use App\Models\CommercialContract;
@@ -26,8 +25,6 @@ use App\Services\MonthlyClosingService;
 use App\Services\PaymentReconciliationService;
 use App\Services\SchoolStatementService;
 use Carbon\CarbonImmutable;
-use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -52,7 +49,7 @@ class SchoolPortalStatementsTest extends TestCase
     {
         parent::setUp();
         config(['payments.providers.fake.webhook_secret' => 'test-secret']);
-        Filament::setCurrentPanel(Filament::getPanel('escola'));
+        $this->withoutVite();
         $this->travelTo(CarbonImmutable::parse('2026-10-10 10:00'));
 
         $this->schoolA = School::factory()->create(['name' => 'Escola A']);
@@ -121,7 +118,7 @@ class SchoolPortalStatementsTest extends TestCase
         $this->octoberActivity();
         $this->actingAs($this->viewer);
 
-        Livewire::test(MonthlyStatement::class)
+        Livewire::test(Statement::class)
             ->assertSee('R$ 900,00')
             ->assertSee('Aluno Gama')
             ->set('schoolId', $this->schoolB->id) // tampered Livewire state
@@ -158,21 +155,21 @@ class SchoolPortalStatementsTest extends TestCase
         $this->assertSame(9000, $invoiceA->total_cents);
 
         $this->actingAs($this->viewer);
-        Livewire::test(ListCommissionInvoices::class)
-            ->assertCanSeeTableRecords([$invoiceA])
-            ->assertCanNotSeeTableRecords([$invoiceB]);
+        Livewire::test(PortalInvoices::class)
+            ->assertSee('R$ 90,00')
+            ->assertDontSee('R$ 0,01'); // School B's invoice
 
-        $this->get(ViewCommissionInvoice::getUrl(['record' => $invoiceA], panel: 'escola'))->assertOk();
-        $this->get(ViewCommissionInvoice::getUrl(['record' => $invoiceB], panel: 'escola'))->assertNotFound();
+        $this->get(route('portal.invoices.show', $invoiceA))->assertOk();
+        $this->get(route('portal.invoices.show', $invoiceB))->assertNotFound();
         $this->get(route('commission-invoices.csv', $invoiceA))->assertOk();
         $this->get(route('commission-invoices.csv', $invoiceB))->assertForbidden();
         $this->assertStringStartsWith('%PDF-', $this->get(route('commission-invoices.pdf', $invoiceA))->assertOk()->getContent());
         $this->get(route('commission-invoices.pdf', $invoiceB))->assertForbidden();
 
         $line = $invoiceA->lines()->first();
-        Livewire::test(LinesRelationManager::class, ['ownerRecord' => $invoiceA, 'pageClass' => ViewCommissionInvoice::class])
-            ->callAction(TestAction::make('dispute')->table($line), data: ['reason' => 'Responsável pagou por iniciativa própria.'])
-            ->assertNotified('Contestação enviada');
+        Livewire::test(PortalInvoice::class, ['invoice' => $invoiceA])
+            ->set('contesting', $line->commission_entry_id)->set('reason', 'Responsável pagou por iniciativa própria.')
+            ->call('contest')->assertHasNoErrors()->assertSee('Em análise');
 
         $this->assertSame(CommissionDispute::STATUS_OPEN, CommissionDispute::sole()->status);
         $this->assertSame((int) $this->viewer->id, (int) CommissionDispute::sole()->opened_by);

@@ -2,15 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Filament\Pages\CollectorWorkspace;
-use App\Filament\Pages\LegalWorkspace;
-use App\Filament\Pages\ManagerReports;
 use App\Models\AttributionDecision;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Gate;
 
 /**
- * Staff home. Until each desk is rebuilt in the web app it opens in the
- * current Filament page; visibility reuses those pages' own access rules.
+ * Staff home: one card per desk the user may open. Visibility uses the same
+ * gates (AppServiceProvider) and policies that guard each desk.
  */
 class StaffHomeController extends Controller
 {
@@ -18,13 +16,13 @@ class StaffHomeController extends Controller
     {
         $desks = [
             ['label' => 'Mesa do Cobrador', 'description' => 'Carteira atribuída e tarefas do dia.',
-                'allowed' => fn () => CollectorWorkspace::canAccess(), 'url' => fn () => route('app.desk')],
+                'allowed' => fn () => Gate::allows('use-collector-desk'), 'url' => fn () => route('app.desk')],
             ['label' => 'Mesa do Jurídico', 'description' => 'Decisões pendentes e prazos.',
-                'allowed' => fn () => LegalWorkspace::canAccess(), 'url' => fn () => route('app.legal.desk')],
+                'allowed' => fn () => Gate::allows('use-legal-desk'), 'url' => fn () => route('app.legal.desk')],
             ['label' => 'Atribuição de recuperações', 'description' => 'Fila do financeiro para comissão.',
                 'allowed' => fn () => auth()->user()->can('viewAny', AttributionDecision::class), 'url' => fn () => route('app.finance.attributions')],
             ['label' => 'Relatórios gerenciais', 'description' => 'Canais, recuperação, produtividade e aging.',
-                'allowed' => fn () => ManagerReports::canAccess(), 'url' => fn () => route('app.reports')],
+                'allowed' => fn () => Gate::allows('view-manager-reports'), 'url' => fn () => route('app.reports')],
         ];
 
         return view('app.dashboard', [

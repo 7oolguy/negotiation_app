@@ -1,5 +1,5 @@
 @php
-    use App\Filament\Support\Money;
+    use App\Support\Money;
     use App\Models\CollectionTask;
     use App\Models\Debt;
     use App\Support\DebtPresenter;

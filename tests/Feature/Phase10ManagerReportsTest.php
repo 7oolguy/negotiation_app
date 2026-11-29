@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Pages\ManagerReports;
+use App\Livewire\App\Reports\ManagerReports;
 use App\Models\CollectionAction;
 use App\Models\Debt;
 use App\Models\DebtAssignment;
@@ -14,8 +14,8 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\ManagerReportService;
 use Carbon\CarbonImmutable;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -37,7 +37,7 @@ class Phase10ManagerReportsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->withoutVite();
         $this->travelTo(CarbonImmutable::parse('2026-10-20 10:00'));
 
         $this->schoolA = School::factory()->create(['name' => 'Escola A']);
@@ -199,7 +199,7 @@ class Phase10ManagerReportsTest extends TestCase
 
         foreach (['collector', 'finance', 'legal', 'school_viewer'] as $role) {
             $this->actingAs($this->user($role));
-            $this->assertFalse(ManagerReports::canAccess(), "{$role} must not see manager reports");
+            $this->assertFalse(Gate::allows('view-manager-reports'), "{$role} must not see manager reports");
         }
     }
 }

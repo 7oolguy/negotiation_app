@@ -1,8 +1,8 @@
 <?php
 
-namespace App\Filament\Support;
+namespace App\Support;
 
-/** BRL formatting for integer centavos in Filament screens. */
+/** BRL / percentage formatting for integer centavos and basis points. */
 final class Money
 {
     public static function brl(?int $cents): string

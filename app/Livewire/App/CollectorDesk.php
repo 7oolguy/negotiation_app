@@ -2,13 +2,13 @@
 
 namespace App\Livewire\App;
 
-use App\Filament\Pages\CollectorWorkspace;
 use App\Models\CollectionTask;
 use App\Models\Debt;
 use App\Models\User;
 use App\Services\DebtLifecycleService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -18,7 +18,7 @@ use Livewire\WithPagination;
 /**
  * Mesa do Cobrador: tasks due today (and overdue) plus the assigned portfolio.
  * Collectors see only their own cases; managers see every active assignment.
- * Access rule reused from the Filament page it replaces.
+ * Access: the use-collector-desk gate (AppServiceProvider).
  */
 #[Layout('components.layouts.app')]
 #[Title('Mesa do Cobrador')]
@@ -37,7 +37,7 @@ class CollectorDesk extends Component
 
     public function boot(): void
     {
-        abort_unless(CollectorWorkspace::canAccess(), 403);
+        abort_unless(Gate::allows('use-collector-desk'), 403);
     }
 
     public function updated(): void

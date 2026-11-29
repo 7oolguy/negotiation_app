@@ -2,20 +2,16 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Pages\LegalWorkspace;
-use App\Filament\Resources\Debts\Pages\ViewDebt;
-use App\Filament\Resources\Debts\RelationManagers\ExtrajudicialNoticesRelationManager;
-use App\Filament\Resources\Debts\RelationManagers\JudicialCasesRelationManager;
-use App\Filament\Resources\Debts\RelationManagers\SerasaRecordsRelationManager;
-use App\Filament\Resources\JudicialCases\Pages\ListJudicialCases;
-use App\Filament\Resources\JudicialCases\Pages\ViewJudicialCase;
-use App\Filament\Resources\JudicialCases\RelationManagers\EventsRelationManager;
+use App\Livewire\App\Debts\Tabs\Judicial;
+use App\Livewire\App\Debts\Tabs\Notices;
+use App\Livewire\App\Debts\Tabs\Serasa;
+use App\Livewire\App\Legal\Cases\Index as JudicialCases;
+use App\Livewire\App\Legal\Desk;
 use App\Models\AuditLog;
 use App\Models\Debt;
 use App\Models\ExtrajudicialNotice;
 use App\Models\Guardian;
 use App\Models\JudicialCase;
-use App\Models\JudicialCaseEvent;
 use App\Models\School;
 use App\Models\SerasaRecord;
 use App\Models\Student;
@@ -23,12 +19,10 @@ use App\Models\User;
 use App\Services\LegalEscalationService;
 use Carbon\CarbonImmutable;
 use DomainException;
-use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
-use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -49,7 +43,7 @@ class Phase9LegalEscalationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->withoutVite();
         $this->travelTo(CarbonImmutable::parse('2026-10-20 10:00'));
 
         $this->legal = app(LegalEscalationService::class);
@@ -236,57 +230,13 @@ class Phase9LegalEscalationTest extends TestCase
         $this->assertSame([$notice->id], $w['notice_deadlines']->pluck('id')->all());
 
         $this->actingAs($this->lawyer);
-        Livewire::test(LegalWorkspace::class)->assertOk()->assertSee('Audiência passada')->assertSee('Contestação')->assertDontSee('Longe');
+        Livewire::test(Desk::class)->assertOk()->assertSee('Audiência passada')->assertSee('Contestação')->assertDontSee('Longe');
     }
 
     // ---- UI and access ----
 
-    public function test_debt_view_actions_run_through_the_service(): void
-    {
-        $this->actingAs($this->lawyer);
-        Livewire::test(SerasaRecordsRelationManager::class, ['ownerRecord' => $this->debt, 'pageClass' => ViewDebt::class])
-            ->callAction(TestAction::make('requestSerasa')->table(), data: ['analysis_notes' => 'Sem retorno.'])
-            ->assertNotified('Negativação enviada para aprovação');
-        $record = SerasaRecord::sole();
-
-        // The requester sees no approve button; the manager does.
-        Livewire::test(SerasaRecordsRelationManager::class, ['ownerRecord' => $this->debt, 'pageClass' => ViewDebt::class])
-            ->assertActionHidden(TestAction::make('approve')->table($record));
-        $this->actingAs($this->manager);
-        Livewire::test(SerasaRecordsRelationManager::class, ['ownerRecord' => $this->debt, 'pageClass' => ViewDebt::class])
-            ->callAction(TestAction::make('approve')->table($record), data: ['notes' => 'Ok']);
-        $this->assertSame(SerasaRecord::STATUS_APPROVED, $record->fresh()->status);
-
-        $this->actingAs($this->lawyer);
-        Livewire::test(ExtrajudicialNoticesRelationManager::class, ['ownerRecord' => $this->debt, 'pageClass' => ViewDebt::class])
-            ->callAction(TestAction::make('draftNotice')->table(), data: ['checked' => ['debt_statement']])
-            ->assertNotified('Rascunho criado');
-        $this->assertSame(['debt_statement'], array_keys(array_filter(ExtrajudicialNotice::sole()->document_checklist)));
-
-        Livewire::test(JudicialCasesRelationManager::class, ['ownerRecord' => $this->debt, 'pageClass' => ViewDebt::class])
-            ->callAction(TestAction::make('openReview')->table(), data: ['review_notes' => 'Fundamentos'])
-            ->assertNotified('Análise judicial aberta');
-        $case = JudicialCase::sole();
-
-        $this->actingAs($this->manager);
-        Livewire::test(ViewJudicialCase::class, ['record' => $case->id])
-            ->callAction('approveFiling', data: ['notes' => 'Aprovado'])
-            ->assertNotified('Ajuizamento aprovado');
-
-        $this->actingAs($this->lawyer);
-        Livewire::test(EventsRelationManager::class, ['ownerRecord' => $case->fresh(), 'pageClass' => ViewJudicialCase::class])
-            ->callAction(TestAction::make('addEvent')->table(), data: ['type' => 'expense', 'title' => 'Custas', 'occurs_at' => '2026-10-20 10:00', 'amount' => '123.45'])
-            ->assertNotified('Evento lançado');
-        $this->assertSame(12345, JudicialCaseEvent::sole()->amount_cents);
-
-        // The case pages render with the new tabs (debt access itself is a Shield permission).
-        foreach (['ViewAny:Debt', 'View:Debt'] as $permission) {
-            Permission::firstOrCreate(['name' => $permission]);
-        }
-        Role::findByName('legal')->givePermissionTo(['ViewAny:Debt', 'View:Debt']);
-        Livewire::test(ViewDebt::class, ['record' => $this->debt->id])->assertOk();
-        Livewire::test(ListJudicialCases::class)->assertOk()->assertSee('Resp Silva');
-    }
+    // Serasa / notice / judicial actions from the case page and the case page itself
+    // (service rules, separation of duties, private files): WebLegalTest.
 
     public function test_legal_records_are_hidden_from_non_legal_users(): void
     {
@@ -298,10 +248,11 @@ class Phase9LegalEscalationTest extends TestCase
         foreach (['collector', 'finance'] as $role) {
             $user = $this->user($role);
             $this->actingAs($user);
-            $this->assertFalse(SerasaRecordsRelationManager::canViewForRecord($this->debt, ViewDebt::class), $role);
-            $this->assertFalse(JudicialCasesRelationManager::canViewForRecord($this->debt, ViewDebt::class), $role);
-            $this->assertFalse(LegalWorkspace::canAccess(), $role);
-            Livewire::test(ListJudicialCases::class)->assertForbidden();
+            Livewire::test(Serasa::class, ['debt' => $this->debt])->assertForbidden();
+            Livewire::test(Notices::class, ['debt' => $this->debt])->assertForbidden();
+            Livewire::test(Judicial::class, ['debt' => $this->debt])->assertForbidden();
+            $this->assertFalse(Gate::allows('use-legal-desk'), $role);
+            Livewire::test(JudicialCases::class)->assertForbidden();
             $this->get(route('legal.serasa-evidence', $serasa))->assertForbidden();
         }
 

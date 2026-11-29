@@ -73,8 +73,8 @@ class Phase11AuthorizationMatrixTest extends TestCase
             'statement_pdf' => route('school-statements.pdf', [$this->schoolB, '2026-10']),
             'serasa_evidence' => route('legal.serasa-evidence', $serasa),
             'notice_document' => route('legal.notice-document', $notice),
-            'portal_debt' => "/escola/debts/{$debt->id}",
-            'portal_invoice' => "/escola/commission-invoices/{$invoice->id}",
+            'portal_debt' => route('portal.debts.show', $debt),
+            'portal_invoice' => route('portal.invoices.show', $invoice),
         ];
     }
 
@@ -100,7 +100,10 @@ class Phase11AuthorizationMatrixTest extends TestCase
         return $user;
     }
 
-    /** Assert which URLs the actor may open (2xx); every other one must be denied (403/404). */
+    /**
+     * Assert which URLs the actor may open (2xx); every other one must be denied:
+     * 403/404, or (web app areas) a redirect to the actor's own home.
+     */
     private function assertAllowedExactly(?User $actor, array $allowed, string $who): void
     {
         foreach ($this->urls as $name => $url) {
@@ -112,6 +115,8 @@ class Phase11AuthorizationMatrixTest extends TestCase
                 $this->assertTrue($status >= 200 && $status < 300, "{$who} should open {$name}, got {$status}");
             } elseif ($actor === null) {
                 $this->assertTrue($status === 302 || $status === 401, "guest must be sent to login on {$name}, got {$status}");
+            } elseif ($status === 302) {
+                $this->assertContains($response->headers->get('Location'), [route('app.dashboard'), route('portal.dashboard')], "{$who} must be denied {$name}, redirected elsewhere");
             } else {
                 $this->assertContains($status, [403, 404], "{$who} must be denied {$name}, got {$status}");
             }
@@ -163,10 +168,7 @@ class Phase11AuthorizationMatrixTest extends TestCase
         // Only school branding may go to the public disk.
         $allowedPublic = ['schools/logos', 'schools/favicons'];
 
-        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(app_path('Filament'))) as $file) {
-            if ($file->getExtension() !== 'php') {
-                continue;
-            }
+        foreach ($this->phpFiles('Filament') as $file) {
             $code = file_get_contents($file->getPathname());
             preg_match_all('/FileUpload::make\(.*?(?=FileUpload::make\(|\n\s*\]\)|$)/s', $code, $uploads);
 
@@ -176,6 +178,26 @@ class Phase11AuthorizationMatrixTest extends TestCase
                     continue;
                 }
                 $this->assertStringContainsString("->disk('private')", $upload, "Upload to '{$directory}' in {$file->getFilename()} must use the private disk");
+            }
+        }
+
+        // Web app uploads (Livewire): every stored file names the private disk explicitly.
+        foreach ($this->phpFiles('Livewire') as $file) {
+            preg_match_all('/->(store|storeAs|storePublicly)\((.*?)\)/', file_get_contents($file->getPathname()), $calls, PREG_SET_ORDER);
+
+            foreach ($calls as [$call, $method, $args]) {
+                $this->assertNotSame('storePublicly', $method, "{$file->getFilename()} must not store publicly");
+                $this->assertStringContainsString("'private'", $args, "{$call} in {$file->getFilename()} must use the private disk");
+            }
+        }
+    }
+
+    /** @return iterable<\SplFileInfo> */
+    private function phpFiles(string $dir): iterable
+    {
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(app_path($dir), \FilesystemIterator::SKIP_DOTS)) as $file) {
+            if ($file->getExtension() === 'php') {
+                yield $file;
             }
         }
     }

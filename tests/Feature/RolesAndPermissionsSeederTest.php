@@ -12,7 +12,6 @@ use App\Filament\Resources\Schools\Pages\CreateSchool;
 use App\Filament\Resources\Schools\Pages\ListSchools;
 use App\Filament\Resources\Students\Pages\ListStudents;
 use App\Filament\Resources\Users\Pages\ListUsers;
-use App\Filament\School\Resources\Debts\Pages\ListDebts as PortalListDebts;
 use App\Models\School;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -95,15 +94,20 @@ class RolesAndPermissionsSeederTest extends TestCase
         ]);
     }
 
+    public function test_every_seeded_staff_role_still_reaches_the_admin_panel(): void
+    {
+        foreach (['manager', 'collector', 'legal', 'finance'] as $role) {
+            $this->assertTrue($this->as($role)->canAccessPanel(Filament::getPanel('admin')), "{$role} must reach /admin");
+        }
+    }
+
     public function test_school_viewer_reads_its_portal_only(): void
     {
         $school = School::factory()->create();
         $user = $this->as('school_viewer', $school);
 
         $this->assertFalse($user->canAccessPanel(Filament::getPanel('admin')));
-        $this->assertTrue($user->canAccessPanel(Filament::getPanel('escola')));
-
-        Filament::setCurrentPanel(Filament::getPanel('escola'));
-        Livewire::test(PortalListDebts::class)->assertOk();
+        $this->get(route('portal.debts.index'))->assertOk();
+        $this->get(route('app.debts.index'))->assertRedirect(route('portal.dashboard'));
     }
 }

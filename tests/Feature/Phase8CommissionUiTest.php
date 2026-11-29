@@ -2,15 +2,13 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Resources\AttributionDecisions\Pages\ListAttributionDecisions;
-use App\Filament\Resources\CommissionEntries\Pages\ListCommissionEntries;
-use App\Filament\Resources\CommissionInvoices\Pages\ListCommissionInvoices;
-use App\Filament\Resources\CommissionInvoices\Pages\ViewCommissionInvoice;
+use App\Livewire\App\Finance\Attributions;
+use App\Livewire\App\Finance\Commissions;
+use App\Livewire\App\Finance\Invoices\Index as Invoices;
+use App\Livewire\App\Finance\Invoices\Show as InvoiceShow;
 use App\Models\AttributionDecision;
 use App\Models\CollectionAction;
 use App\Models\CommercialContract;
-use App\Models\CommissionDispute;
-use App\Models\CommissionEntry;
 use App\Models\CommissionInvoice;
 use App\Models\Debt;
 use App\Models\Guardian;
@@ -22,7 +20,6 @@ use App\Services\ContractVersioningService;
 use App\Services\DebtLifecycleService;
 use App\Services\PaymentReconciliationService;
 use Carbon\CarbonImmutable;
-use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -43,6 +40,7 @@ class Phase8CommissionUiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->withoutVite();
         $this->travelTo(CarbonImmutable::parse('2026-10-10 10:00'));
 
         $this->school = School::factory()->create(['name' => 'Escola Alfa']);
@@ -81,90 +79,36 @@ class Phase8CommissionUiTest extends TestCase
 
     public function test_finance_screens_are_closed_to_collectors_and_schools(): void
     {
+        $invoice = CommissionInvoice::create(['school_id' => $this->school->id, 'period_start' => '2026-09-01', 'period_end' => '2026-09-30', 'total_cents' => 0]);
+
+        // Components checked directly (not only through the area middleware).
         foreach ([$this->user('collector'), $this->user('school_viewer', $this->school)] as $user) {
             $this->actingAs($user);
-            Livewire::test(ListAttributionDecisions::class)->assertForbidden();
-            Livewire::test(ListCommissionEntries::class)->assertForbidden();
-            Livewire::test(ListCommissionInvoices::class)->assertForbidden();
+            Livewire::test(Attributions::class)->assertForbidden();
+            Livewire::test(Commissions::class)->assertForbidden();
+            Livewire::test(Invoices::class)->assertForbidden();
+            Livewire::test(InvoiceShow::class, ['invoice' => $invoice])->assertForbidden();
         }
     }
 
-    public function test_finance_attributes_from_the_queue_and_manages_a_dispute_in_the_ledger(): void
-    {
-        $this->actingAs($this->finance);
-        $decision = AttributionDecision::sole();
-
-        Livewire::test(ListAttributionDecisions::class)
-            ->assertCanSeeTableRecords([$decision])
-            ->callAction(TestAction::make('attribute')->table($decision), data: [
-                'collection_action_ids' => [(string) $this->action->id],
-                'eligible_cents' => 100000,
-                'reason' => 'Promessa de pagamento registrada dois dias antes.',
-            ])
-            ->assertNotified('Recuperação atribuída');
-
-        $entry = CommissionEntry::sole();
-        $this->assertSame(10000, $entry->amount_cents);
-        $this->assertTrue($decision->refresh()->evidence->contains($this->action));
-
-        Livewire::test(ListCommissionEntries::class)
-            ->callAction(TestAction::make('dispute')->table($entry), data: ['reason' => 'Escola alega pagamento espontâneo.'])
-            ->assertNotified('Contestação aberta');
-        $this->assertTrue($entry->hasOpenDispute());
-
-        Livewire::test(ListCommissionEntries::class)
-            ->callAction(TestAction::make('uphold')->table($entry->fresh()), data: ['resolution' => 'Ligação gravada comprova o contato.'])
-            ->assertNotified('Contestação resolvida');
-        $this->assertSame(CommissionDispute::STATUS_UPHELD, CommissionDispute::sole()->status);
-
-        // "Contestadas" filter: only entries with an open dispute.
-        $other = $this->attributeAnotherPayment();
-        $this->attributionDispute($other);
-        Livewire::test(ListCommissionEntries::class)
-            ->filterTable('disputed', true)
-            ->assertCanSeeTableRecords([$other])
-            ->assertCanNotSeeTableRecords([$entry])
-            ->filterTable('disputed', false)
-            ->assertCanSeeTableRecords([$entry])
-            ->assertCanNotSeeTableRecords([$other]);
-    }
-
-    /** Second recovered payment on a new debt, attributed; returns its commission entry. */
-    private function attributeAnotherPayment(): CommissionEntry
-    {
-        $debt = Debt::create(['school_id' => $this->school->id, 'student_id' => $this->debt->student_id, 'guardian_id' => $this->debt->guardian_id,
-            'principal_cents' => 50000, 'status' => Debt::STATUS_ACTIVE_COLLECTION]);
-        $action = app(DebtLifecycleService::class)->logAction($debt, ['channel' => CollectionAction::CHANNEL_PHONE, 'outcome' => 'contacted', 'acted_at' => now()->subDays(2)], $this->finance);
-        $service = app(PaymentReconciliationService::class);
-        $service->verifyExternalReport($service->reportExternalPayment($debt, 50000, CarbonImmutable::yesterday(), $this->finance), 50000, $this->finance, 'Ok.');
-        $decision = AttributionDecision::where('debt_id', $debt->id)->sole();
-        app(AttributionService::class)->decide($decision, true, $this->finance, 'Contato.', [$action->id]);
-
-        return CommissionEntry::where('attribution_decision_id', $decision->id)->sole();
-    }
-
-    private function attributionDispute(CommissionEntry $entry): void
-    {
-        app(AttributionService::class)->openDispute($entry, 'Em análise.', $this->finance);
-    }
+    // Attribution from the queue and dispute handling in the ledger: WebFinanceTest.
 
     public function test_finance_closes_the_month_and_exports_csv(): void
     {
         $this->actingAs($this->finance);
-        Livewire::test(ListAttributionDecisions::class)
-            ->callAction(TestAction::make('attribute')->table(AttributionDecision::sole()), data: [
-                'collection_action_ids' => [(string) $this->action->id], 'eligible_cents' => 100000, 'reason' => 'Contato documentado.',
-            ]);
+        app(AttributionService::class)->decide(AttributionDecision::sole(), true, $this->finance, 'Contato documentado.', [$this->action->id]);
 
         $this->travelTo(CarbonImmutable::parse('2026-11-05'));
 
-        Livewire::test(ListCommissionInvoices::class)
-            ->callAction('closeMonth', data: ['school_id' => $this->school->id, 'month' => '2026-10-01'])
-            ->assertNotified('Mês fechado');
+        Livewire::test(Invoices::class)
+            ->call('show', 'close')
+            ->set('schoolId', (string) $this->school->id)->set('month', '2026-10-01')
+            ->call('closeMonth')
+            ->assertSee('Mês fechado');
 
         $invoice = CommissionInvoice::sole();
         $this->assertSame(10000, $invoice->total_cents);
-        Livewire::test(ViewCommissionInvoice::class, ['record' => $invoice->getRouteKey()])->assertOk();
+        $this->get(route('app.finance.invoices.show', $invoice))->assertOk();
 
         $csv = $this->get(route('commission-invoices.csv', $invoice))->assertOk()->streamedContent();
         $this->assertStringStartsWith("\xEF\xBB\xBF", $csv);

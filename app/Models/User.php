@@ -40,24 +40,21 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
-     * Panel gate, checked by Filament on every request: only active users
-     * with a role. School users only reach the portal (/escola) and only
-     * once a school is assigned; everyone else only reaches /admin.
-     * Without this, Filament lets everyone in locally and nobody in production.
+     * Panel gate, checked by Filament on every request. Filament is only the
+     * admin back-office (/admin); operations and schools use the web app.
+     * Allowed: active users with a role, never school users, who may list at
+     * least one of the panel's resources (policy-driven, so a role with no
+     * admin permission gets no empty panel). Without this, Filament lets
+     * everyone in locally and nobody in production.
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        if (! $this->is_active || $this->roles()->doesntExist()) {
+        if ($panel->getId() !== 'admin' || ! $this->is_active || $this->isSchoolScoped() || $this->roles()->doesntExist()) {
             return false;
         }
 
-        // Each audience has its own panel: schools use the read-only portal
-        // (/escola, only once a school is assigned); operations use /admin.
-        if ($panel->getId() === 'escola') {
-            return $this->isSchoolScoped() && $this->schools()->exists();
-        }
-
-        return ! $this->isSchoolScoped();
+        return collect($panel->getResources())
+            ->contains(fn (string $resource): bool => $this->can('viewAny', $resource::getModel()));
     }
 
     /**

@@ -2,14 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Filament\School\Resources\Debts\Pages\ListDebts;
-use App\Filament\School\Resources\Debts\Pages\ViewDebt;
-use App\Filament\School\Widgets\SchoolOverviewWidget;
+use App\Livewire\Portal\Dashboard;
+use App\Livewire\Portal\Debts\Index as PortalDebts;
 use App\Models\Agreement;
 use App\Models\CollectionAction;
 use App\Models\CommercialContract;
 use App\Models\Debt;
-use App\Models\ExternalPaymentReport;
 use App\Models\Guardian;
 use App\Models\School;
 use App\Models\Student;
@@ -20,12 +18,12 @@ use App\Services\DebtLifecycleService;
 use App\Services\PaymentReconciliationService;
 use App\Services\SchoolPortalMetrics;
 use Carbon\CarbonImmutable;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
+/** School portal (/portal, web app): read-only, own schools only, no internal data. */
 class SchoolPortalTest extends TestCase
 {
     use RefreshDatabase;
@@ -39,7 +37,7 @@ class SchoolPortalTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Filament::setCurrentPanel(Filament::getPanel('escola'));
+        $this->withoutVite();
 
         $this->schoolA = School::factory()->create(['name' => 'Escola A']);
         $this->schoolB = School::factory()->create(['name' => 'Escola B']);
@@ -73,9 +71,9 @@ class SchoolPortalTest extends TestCase
 
     public function test_only_school_users_with_a_school_enter_the_portal(): void
     {
-        $this->actingAs($this->viewer)->get('/escola')->assertOk();
-        $this->actingAs($this->user('manager'))->get('/escola')->assertForbidden();
-        $this->actingAs($this->user('school_viewer'))->get('/escola')->assertForbidden();
+        $this->actingAs($this->viewer)->get('/portal')->assertOk();
+        $this->actingAs($this->user('manager'))->get('/portal')->assertRedirect('/app');
+        $this->actingAs($this->user('school_viewer'))->get('/portal')->assertForbidden();
     }
 
     public function test_school_sees_only_its_debts_and_never_internal_notes(): void
@@ -90,17 +88,17 @@ class SchoolPortalTest extends TestCase
 
         $this->actingAs($this->viewer);
 
-        Livewire::test(ListDebts::class)
-            ->assertCanSeeTableRecords([$debtA])
-            ->assertCanNotSeeTableRecords([$debtB]);
+        Livewire::test(PortalDebts::class)
+            ->assertSee('Aluno da Escola A')
+            ->assertDontSee('Aluno da Escola B');
 
-        $this->get(ViewDebt::getUrl(['record' => $debtA], panel: 'escola'))
+        $this->get(route('portal.debts.show', $debtA))
             ->assertOk()
             ->assertSee('Mensagem pública enviada')
             ->assertDontSee('Avaliação jurídica confidencial');
 
-        $this->get(ViewDebt::getUrl(['record' => $debtB], panel: 'escola'))->assertNotFound();
-        $this->get('/escola/debts/'.$debtA->id.'/edit')->assertNotFound(); // no edit page exists
+        $this->get(route('portal.debts.show', $debtB))->assertNotFound();
+        $this->get("/portal/dividas/{$debtA->id}/editar")->assertNotFound(); // read-only: no edit page exists
     }
 
     public function test_agreement_internal_notes_stay_hidden(): void
@@ -112,7 +110,7 @@ class SchoolPortalTest extends TestCase
             'installments_count' => 2, 'first_due_date' => now()->addWeek()->toDateString(), 'notes' => 'Responsável tem margem para pagar mais'], $this->user('collector'));
 
         $this->actingAs($this->viewer)
-            ->get(ViewDebt::getUrl(['record' => $debt], panel: 'escola'))
+            ->get(route('portal.debts.show', $debt))
             ->assertOk()
             ->assertSee('Acordo Formal')
             ->assertDontSee('margem para pagar mais');
@@ -137,19 +135,8 @@ class SchoolPortalTest extends TestCase
         $this->assertSame(2, $m['debts_in_collection']);
 
         $this->actingAs($this->viewer);
-        Livewire::test(SchoolOverviewWidget::class)->assertSee('R$ 1.700,00')->assertSee('R$ 300,00');
+        Livewire::test(Dashboard::class)->assertSee('R$ 1.700,00')->assertSee('R$ 300,00');
     }
 
-    public function test_school_can_report_a_payment_but_not_confirm_it(): void
-    {
-        $debt = $this->debt($this->schoolA);
-        $this->actingAs($this->viewer);
-
-        Livewire::test(ViewDebt::class, ['record' => $debt->getRouteKey()])
-            ->callAction('reportExternalPayment', data: ['amount_cents' => 50000, 'paid_on' => today()->subDay()->toDateString()])
-            ->assertNotified('Pagamento informado');
-
-        $this->assertSame(ExternalPaymentReport::STATUS_PENDING, ExternalPaymentReport::sole()->status);
-        $this->assertSame(0, (int) $debt->paymentAllocations()->sum('amount_cents'));
-    }
+    // Reporting a payment (pending until finance verifies): WebPortalTest::test_school_reports_a_payment_for_finance_to_verify.
 }

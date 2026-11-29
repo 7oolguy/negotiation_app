@@ -2,8 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Resources\Debts\Pages\ViewDebt;
-use App\Filament\Resources\Debts\RelationManagers\AgreementsRelationManager;
+use App\Livewire\App\Debts\Tabs\Agreements;
 use App\Models\Agreement;
 use App\Models\AgreementInstallment;
 use App\Models\CommercialContract;
@@ -18,7 +17,6 @@ use App\Services\ContractVersioningService;
 use App\Services\DebtLifecycleService;
 use Carbon\CarbonImmutable;
 use DomainException;
-use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -351,10 +349,13 @@ class Phase6AgreementsTest extends TestCase
         $this->actingAs($viewer);
         $this->get(route('agreements.evidence', $agreement))->assertForbidden();
 
-        Livewire::test(AgreementsRelationManager::class, ['ownerRecord' => $debtA, 'pageClass' => ViewDebt::class])
-            ->assertCanSeeTableRecords([$agreement])
-            ->assertActionHidden(TestAction::make('propose')->table())
-            ->assertActionHidden(TestAction::make('markBroken')->table($agreement));
+        // Portal: sees the agreement, with no negotiation controls; the staff agreements tab is closed.
+        $this->withoutVite()->get(route('portal.debts.show', $debtA))
+            ->assertOk()
+            ->assertSee('Acordo Formal')
+            ->assertDontSee('Nova negociação')
+            ->assertDontSee('Quebrado');
+        Livewire::test(Agreements::class, ['debt' => $debtA])->assertForbidden();
 
         $this->actingAs($collector);
         $this->get(route('agreements.evidence', $agreement))->assertOk();
@@ -369,20 +370,27 @@ class Phase6AgreementsTest extends TestCase
         $manager = $this->user('manager');
 
         $this->actingAs($collector);
-        Livewire::test(AgreementsRelationManager::class, ['ownerRecord' => $debt, 'pageClass' => ViewDebt::class])
-            ->callAction(TestAction::make('propose')->table(), data: $this->terms(['discount_cents' => 50000]))
-            ->assertNotified('Negociação registrada');
+        // Same terms as $this->terms() with a R$ 500 discount (above the contract limit), typed in reais.
+        Livewire::test(Agreements::class, ['debt' => $debt])
+            ->call('show', 'propose')
+            ->set('kind', Agreement::KIND_AGREEMENT)->set('discount', '500,00')->set('entry', '400,00')->set('installments', '3')
+            ->call('propose')
+            ->assertHasNoErrors()->assertSee('Negociação registrada.');
 
         $agreement = $debt->agreements()->sole();
         $this->assertSame(Agreement::STATUS_PENDING_APPROVAL, $agreement->status);
 
-        Livewire::test(AgreementsRelationManager::class, ['ownerRecord' => $debt, 'pageClass' => ViewDebt::class])
-            ->assertActionHidden(TestAction::make('approve')->table($agreement));
+        // Collectors get no approve control and the service refuses a forged call.
+        Livewire::test(Agreements::class, ['debt' => $debt])
+            ->assertDontSee('Aprovar')
+            ->call('show', "approve:{$agreement->id}")->call('decide', $agreement->id)
+            ->assertSet('flash.tone', 'danger');
+        $this->assertSame(Agreement::STATUS_PENDING_APPROVAL, $agreement->refresh()->status);
 
         $this->actingAs($manager);
-        Livewire::test(AgreementsRelationManager::class, ['ownerRecord' => $debt, 'pageClass' => ViewDebt::class])
-            ->callAction(TestAction::make('approve')->table($agreement), data: ['notes' => 'Ok'])
-            ->assertNotified('Acordo aprovado');
+        Livewire::test(Agreements::class, ['debt' => $debt])
+            ->call('show', "approve:{$agreement->id}")->set('reason', 'Ok')->call('decide', $agreement->id)
+            ->assertSee('Acordo aprovado.');
 
         $this->assertSame(Agreement::STATUS_APPROVED, $agreement->refresh()->status);
     }

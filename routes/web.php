@@ -74,7 +74,7 @@ Route::get('/pagar/{token}', PayerPaymentController::class)
     ->middleware('throttle:30,1')
     ->name('payer.charge');
 
-// Custom web app (Fortify auth). Filament (/admin) stays as the admin back-office.
+// Custom web app (Fortify auth): every operational screen. Filament (/admin) is only the admin back-office (CRUD).
 Route::middleware(['auth', 'area:staff'])->prefix('app')->name('app.')->group(function (): void {
     Route::get('/', StaffHomeController::class)->name('dashboard');
     Route::get('/mesa', CollectorDesk::class)->name('desk');

@@ -2,11 +2,11 @@
 
 namespace App\Livewire\App\Reports;
 
-use App\Filament\Pages\ManagerReports as FilamentManagerReports;
 use App\Models\School;
 use App\Services\ManagerReportService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -16,7 +16,7 @@ use Throwable;
 /**
  * Relatórios gerenciais: actions by channel, recovery by school, collector
  * productivity and aging of the open balance. Read-only; figures come from
- * ManagerReportService, access follows the Filament page it replaces.
+ * ManagerReportService, access is the view-manager-reports gate.
  */
 #[Layout('components.layouts.app')]
 #[Title('Relatórios gerenciais')]
@@ -35,7 +35,7 @@ class ManagerReports extends Component
 
     public function boot(): void
     {
-        abort_unless(FilamentManagerReports::canAccess(), 403);
+        abort_unless(Gate::allows('view-manager-reports'), 403);
     }
 
     public function mount(): void

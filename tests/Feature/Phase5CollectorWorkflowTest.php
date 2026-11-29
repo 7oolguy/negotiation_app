@@ -2,10 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Pages\CollectorWorkspace;
-use App\Filament\Resources\Debts\Pages\ViewDebt;
-use App\Filament\Resources\Debts\RelationManagers\CollectionActionsRelationManager;
-use App\Filament\Widgets\TodaysCollectionTasksWidget;
+use App\Livewire\App\CollectorDesk;
+use App\Livewire\App\Debts\Show as DebtShow;
 use App\Models\AuditLog;
 use App\Models\CollectionAction;
 use App\Models\CollectionTask;
@@ -16,9 +14,8 @@ use App\Models\School;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\DebtLifecycleService;
-use Filament\Actions\Testing\TestAction;
-use Filament\Pages\Dashboard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -28,6 +25,12 @@ use Tests\TestCase;
 class Phase5CollectorWorkflowTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+    }
 
     private function createDebtForSchool(School $school, array $overrides = []): Debt
     {
@@ -189,21 +192,16 @@ class Phase5CollectorWorkflowTest extends TestCase
         // Acting as School A viewer:
         $this->actingAs($schoolViewerA);
 
-        // Can view School A debt and sees ONLY public action in timeline relation manager.
-        Livewire::test(ViewDebt::class, ['record' => $debtA->getRouteKey()])
-            ->assertOk();
+        // Portal timeline of School A debt shows ONLY the public action; School B debt does not exist for them.
+        $this->get(route('portal.debts.show', $debtA))
+            ->assertOk()
+            ->assertSee('Comprovante de envio público.')
+            ->assertDontSee('Estratégia interna confidencial.');
+        $this->get(route('portal.debts.show', $debtB))->assertNotFound();
 
-        Livewire::test(CollectionActionsRelationManager::class, [
-            'ownerRecord' => $debtA,
-            'pageClass' => ViewDebt::class,
-        ])
-            ->assertCanSeeTableRecords([$publicActionA])
-            ->assertCanNotSeeTableRecords([$internalActionA]);
-
-        // School users never enter /admin (portal only); cross-school scoping of the
-        // portal itself is covered over HTTP in SchoolPortalTest.
-        $this->get(ViewDebt::getUrl(['record' => $debtA]))->assertForbidden();
-        $this->get(ViewDebt::getUrl(['record' => $debtB]))->assertForbidden();
+        // School users never enter /admin nor the staff case page (sent back to the portal).
+        $this->get('/admin')->assertForbidden();
+        $this->get(route('app.debts.show', $debtA))->assertRedirect(route('portal.dashboard'));
 
         // Evidence downloads: allowed for School A public, forbidden for School A internal & School B.
         $this->get(route('collection-actions.evidence', $publicActionA))->assertOk();
@@ -233,13 +231,12 @@ class Phase5CollectorWorkflowTest extends TestCase
             'auditable_id' => $publicActionB->id,
         ]);
 
-        // School viewer cannot access Collector Workspace or Today's Tasks widget.
-        $this->assertFalse(CollectorWorkspace::canAccess());
-        $this->assertFalse(TodaysCollectionTasksWidget::canView());
-        $this->get(CollectorWorkspace::getUrl())->assertForbidden();
+        // School viewer cannot access the collector desk (with its tasks of the day).
+        $this->assertFalse(Gate::allows('use-collector-desk'));
+        $this->get(route('app.desk'))->assertRedirect(route('portal.dashboard'));
     }
 
-    public function test_collector_workspace_portfolio_todays_tasks_and_quick_log_respect_disputed_pause(): void
+    public function test_collector_desk_portfolio_todays_tasks_and_contact_log_respect_disputed_pause(): void
     {
         $school = School::factory()->create();
         $debtActive = $this->createDebtForSchool($school, ['status' => Debt::STATUS_ACTIVE_COLLECTION]);
@@ -264,21 +261,23 @@ class Phase5CollectorWorkflowTest extends TestCase
 
         $this->actingAs($collector1);
 
-        // Collector 1 sees only their assigned debts on Collector Workspace.
-        Livewire::test(CollectorWorkspace::class)
+        // Collector 1 sees only their assigned debts on the collector desk.
+        $this->get(route('app.desk'))
             ->assertOk()
-            ->assertCanSeeTableRecords([$debtActive, $debtDisputed])
-            ->assertCanNotSeeTableRecords([$debtOtherCollector])
-            ->callAction(TestAction::make('quickLog')->table($debtActive), data: [
-                'channel' => CollectionAction::CHANNEL_WHATSAPP,
-                'outcome' => 'promise_to_pay',
-                'is_internal' => false,
-                'notes' => 'Prometeu pagamento até sexta.',
-                'schedule_followup' => true,
-                'followup_title' => 'Confirmar pagamento na sexta',
-                'followup_due_at' => now()->addDays(2)->toDateTimeString(),
-            ])
-            ->assertNotified('Ação registrada com sucesso');
+            ->assertSee($debtActive->guardian->name)
+            ->assertSee($debtDisputed->guardian->name)
+            ->assertDontSee($debtOtherCollector->guardian->name);
+
+        // Logging a contact from the case page, with a follow-up task.
+        Livewire::test(DebtShow::class, ['debt' => $debtActive])
+            ->call('open', 'log')
+            ->set('channel', CollectionAction::CHANNEL_WHATSAPP)->set('outcome', 'promise_to_pay')
+            ->set('isInternal', false)->set('notes', 'Prometeu pagamento até sexta.')
+            ->set('followup', true)->set('followupTitle', 'Confirmar pagamento na sexta')
+            ->set('followupDueAt', now()->addDays(2)->format('Y-m-d\\TH:i'))
+            ->call('logAction')
+            ->assertHasNoErrors()
+            ->assertSet('flash.tone', 'success');
 
         $this->assertDatabaseHas('collection_actions', [
             'debt_id' => $debtActive->id,
@@ -294,34 +293,32 @@ class Phase5CollectorWorkflowTest extends TestCase
             'status' => CollectionTask::STATUS_PENDING,
         ]);
 
-        // Quick-log outbound contact on disputed debt is blocked and creates no action.
-        Livewire::test(CollectorWorkspace::class)
-            ->callAction(TestAction::make('quickLog')->table($debtDisputed), data: [
-                'channel' => CollectionAction::CHANNEL_PHONE,
-                'outcome' => 'contacted',
-                'is_internal' => false,
-                'notes' => 'Não deveria registrar',
-            ])
-            ->assertNotified('Ação bloqueada');
+        // Outbound contact on a disputed debt is blocked and creates no action.
+        Livewire::test(DebtShow::class, ['debt' => $debtDisputed])
+            ->call('open', 'log')
+            ->set('channel', CollectionAction::CHANNEL_PHONE)->set('outcome', 'contacted')
+            ->set('isInternal', false)->set('notes', 'Não deveria registrar')
+            ->call('logAction')
+            ->assertSet('flash.tone', 'danger');
 
         $this->assertDatabaseMissing('collection_actions', [
             'debt_id' => $debtDisputed->id,
             'notes' => 'Não deveria registrar',
         ]);
 
-        // Today's Tasks widget shows only Collector 1's due-today task and lets them complete it.
-        Livewire::test(TodaysCollectionTasksWidget::class)
-            ->assertCanSeeTableRecords([$todayTask])
-            ->assertCanNotSeeTableRecords([$futureTask, $otherCollectorTask])
-            ->callAction(TestAction::make('complete')->table($todayTask))
-            ->assertNotified('Tarefa concluída');
+        // Tasks of the day on the desk: only Collector 1's due task (not future, not someone else's), completable.
+        Livewire::test(CollectorDesk::class)
+            ->assertSee('Ligar hoje para confirmar boleto')
+            ->assertDontSee('Retorno semana que vem')
+            ->assertDontSee('Tarefa de outro cobrador')
+            ->call('completeTask', $todayTask->id);
 
         $todayTask->refresh();
         $this->assertSame(CollectionTask::STATUS_COMPLETED, $todayTask->status);
         $this->assertSame($collector1->id, $todayTask->completed_by);
     }
 
-    public function test_view_debt_header_actions_transition_status_and_assign_collector(): void
+    public function test_case_page_actions_transition_status_and_assign_collector(): void
     {
         $school = School::factory()->create();
         $debt = $this->createDebtForSchool($school, ['status' => Debt::STATUS_IMPORTED]);
@@ -331,22 +328,20 @@ class Phase5CollectorWorkflowTest extends TestCase
 
         $this->actingAs($admin);
 
-        // Smoke-check Dashboard (with TodaysCollectionTasksWidget) and Collector Workspace Livewire pages.
-        Livewire::test(Dashboard::class)->assertOk();
-        Livewire::test(CollectorWorkspace::class)->assertOk();
+        // Smoke-check the staff home and the collector desk.
+        $this->get(route('app.dashboard'))->assertOk();
+        $this->get(route('app.desk'))->assertOk();
 
-        Livewire::test(ViewDebt::class, ['record' => $debt->getRouteKey()])
+        Livewire::test(DebtShow::class, ['debt' => $debt])
             ->assertOk()
-            ->callAction('transitionStatus', data: [
-                'target_status' => Debt::STATUS_PENDING_VERIFICATION,
-                'reason' => 'Enviado para conferência documental',
-            ])
-            ->assertNotified('Status atualizado')
-            ->callAction('assignCollector', data: [
-                'collector_id' => $collector->id,
-                'notes' => 'Carteira inicial',
-            ])
-            ->assertNotified('Cobrador atribuído');
+            ->call('open', 'status')
+            ->set('targetStatus', Debt::STATUS_PENDING_VERIFICATION)->set('statusReason', 'Enviado para conferência documental')
+            ->call('moveStatus')
+            ->assertHasNoErrors()->assertSee('Status atualizado.')
+            ->call('open', 'assign')
+            ->set('collectorId', (string) $collector->id)->set('assignNotes', 'Carteira inicial')
+            ->call('assign')
+            ->assertHasNoErrors()->assertSee('Cobrador atribuído.');
 
         $debt->refresh();
         $this->assertSame(Debt::STATUS_PENDING_VERIFICATION, $debt->status);

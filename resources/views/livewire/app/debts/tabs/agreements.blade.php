@@ -1,5 +1,5 @@
 @php
-    use App\Filament\Support\Money;
+    use App\Support\Money;
     use App\Models\Agreement;
     use App\Models\AgreementInstallment;
 

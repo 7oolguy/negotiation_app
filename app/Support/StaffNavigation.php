@@ -2,19 +2,17 @@
 
 namespace App\Support;
 
-use App\Filament\Pages\CollectorWorkspace;
-use App\Filament\Pages\ManagerReports;
 use App\Models\AttributionDecision;
 use App\Models\CommissionEntry;
 use App\Models\CommissionInvoice;
 use App\Models\Debt;
 use App\Models\ExternalPaymentReport;
 use App\Models\User;
-use App\Services\LegalEscalationService;
+use Illuminate\Support\Facades\Gate;
 
 /**
- * Sidebar of the staff area. Each desk is added here as it moves out of
- * Filament (one place to see what exists and who sees it). Items with a
+ * Sidebar of the staff area: one place to see which desks exist and who
+ * sees them (same gates/policies that guard each desk). Items with a
  * "group" are rendered under that heading.
  */
 class StaffNavigation
@@ -24,17 +22,16 @@ class StaffNavigation
     {
         $items = [
             ['label' => 'Início', 'route' => 'app.dashboard', 'visible' => true],
-            ['label' => 'Mesa do Cobrador', 'route' => 'app.desk', 'visible' => CollectorWorkspace::canAccess()],
+            ['label' => 'Mesa do Cobrador', 'route' => 'app.desk', 'visible' => Gate::forUser($user)->allows('use-collector-desk')],
             ['label' => 'Dívidas', 'route' => 'app.debts.index', 'visible' => $user->can('viewAny', Debt::class), 'match' => 'app.debts.*'],
-            ['label' => 'Mesa do Jurídico', 'route' => 'app.legal.desk', 'visible' => LegalEscalationService::isLegalUser($user)],
-            ['label' => 'Casos judiciais', 'route' => 'app.legal.cases.index', 'visible' => LegalEscalationService::isLegalUser($user), 'match' => 'app.legal.cases.*'],
-            // Finance roles only: same policies as the Filament resources they replace.
+            ['label' => 'Mesa do Jurídico', 'route' => 'app.legal.desk', 'visible' => Gate::forUser($user)->allows('use-legal-desk')],
+            ['label' => 'Casos judiciais', 'route' => 'app.legal.cases.index', 'visible' => Gate::forUser($user)->allows('use-legal-desk'), 'match' => 'app.legal.cases.*'],
+            // Finance roles only (model policies).
             ['label' => 'Fila de atribuição', 'route' => 'app.finance.attributions', 'visible' => $user->can('viewAny', AttributionDecision::class), 'group' => 'Financeiro'],
             ['label' => 'Pagamentos diretos', 'route' => 'app.finance.external-payments', 'visible' => $user->can('viewAny', ExternalPaymentReport::class), 'group' => 'Financeiro'],
             ['label' => 'Livro de comissões', 'route' => 'app.finance.commissions', 'visible' => $user->can('viewAny', CommissionEntry::class), 'group' => 'Financeiro'],
             ['label' => 'Faturas de comissão', 'route' => 'app.finance.invoices.index', 'visible' => $user->can('viewAny', CommissionInvoice::class), 'group' => 'Financeiro', 'match' => 'app.finance.invoices.*'],
-            // Same rule as the Filament page (removed in Phase 7).
-            ['label' => 'Relatórios gerenciais', 'route' => 'app.reports', 'visible' => ManagerReports::canAccess(), 'group' => 'Gestão'],
+            ['label' => 'Relatórios gerenciais', 'route' => 'app.reports', 'visible' => Gate::forUser($user)->allows('view-manager-reports'), 'group' => 'Gestão'],
         ];
 
         return collect($items)

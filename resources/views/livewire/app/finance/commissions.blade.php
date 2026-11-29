@@ -1,5 +1,5 @@
 @php
-    use App\Filament\Support\Money;
+    use App\Support\Money;
     use App\Models\CommissionDispute;
     use App\Models\CommissionEntry;
 @endphp

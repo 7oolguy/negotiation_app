@@ -1,5 +1,5 @@
 @php
-    use App\Filament\Support\Money;
+    use App\Support\Money;
     use App\Models\JudicialCase;
     use App\Models\JudicialCaseEvent;
     use App\Support\JudicialPresenter;

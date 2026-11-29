@@ -8,8 +8,7 @@ use Carbon\CarbonImmutable;
 
 /**
  * Stage actions of a judicial case (decide the review, register the filing,
- * close), shared by the debt's Judicial tab and the case page, as in
- * Filament. The host provides $form, attempt(), user() and judicialCase(),
+ * close), shared by the debt's Judicial tab and the case page. The host provides $form, attempt(), user() and judicialCase(),
  * which must scope the browser-sent id to what the host shows.
  * View: livewire.app.legal.partials.stage-{buttons,form}.
  */

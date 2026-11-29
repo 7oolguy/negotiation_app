@@ -1,7 +1,7 @@
 @php
-    use App\Filament\Support\Money;
+    use App\Support\Money;
 
-    // One decimal, as in the Filament page (Money::bps uses two).
+    // One decimal (Money::bps uses two).
     $pct = fn (?int $bps): string => $bps === null ? '—' : number_format($bps / 100, 1, ',', '.').'%';
     $share = fn (int $part, int $total): ?int => $total > 0 ? intdiv($part * 10000, $total) : null;
 @endphp

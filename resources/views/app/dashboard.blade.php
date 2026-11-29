@@ -1,4 +1,4 @@
-{{-- Staff home. Desks not yet rebuilt here open in the current Filament panel ($desks from StaffHomeController). --}}
+{{-- Staff home: one card per desk the user may open ($desks from StaffHomeController). --}}
 <x-layouts.app title="Olá, {{ auth()->user()->name }}">
     @if ($desks)
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

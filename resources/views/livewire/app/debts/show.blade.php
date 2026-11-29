@@ -1,5 +1,5 @@
 @php
-    use App\Filament\Support\Money;
+    use App\Support\Money;
     use App\Livewire\App\Debts\Show;
     use App\Models\CollectionAction;
     use App\Models\CollectionTask;

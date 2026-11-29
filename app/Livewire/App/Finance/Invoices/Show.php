@@ -17,7 +17,7 @@ class Show extends Component
     public function boot(): void
     {
         // viewAny, not view: the invoice policy also lets school users see their own
-        // invoices (portal), but this staff screen is finance-only like the Filament one.
+        // invoices (portal), but this staff screen is finance-only.
         Gate::authorize('viewAny', CommissionInvoice::class);
     }
 

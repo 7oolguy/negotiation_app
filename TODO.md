@@ -135,6 +135,12 @@
 
 ---
 
+## Web app migration (Phases 1–7 of the move out of Filament)
+
+- [x] Operational screens now live in the app's own web app: `/app` (collector desk, debts and case page with all tabs incl. legal, legal desk and judicial cases, finance queues and invoices, manager reports) and `/portal` (school portal). Filament (`/admin`) is admin-only: Schools, Legal Entities, Users + roles, Commercial Contracts, School Payment Accounts, Students, Guardians and Debts (list/create/edit/import, "Abrir caso" opens the web case page). The `/escola` panel was removed.
+
+---
+
 ## Backlog — Team / Process (not scheduled)
 
 - [ ] Simulated-user agents: AIs that act as real users (collector, manager, finance, legal, school_viewer), each with their own account/login, working through the app like in real life (realistic sessions, not scripted tests) to surface usability, permission and data-leak issues

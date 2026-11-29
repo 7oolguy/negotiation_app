@@ -1,4 +1,4 @@
-@php use App\Filament\Support\Money; @endphp
+@php use App\Support\Money; @endphp
 
 <div class="space-y-8">
     <p class="text-sm text-muted">{{ auth()->user()->schools()->orderBy('name')->pluck('name')->join(' · ') }}</p>
