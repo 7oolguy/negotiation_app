@@ -171,7 +171,10 @@ class Phase8CommissionUiTest extends TestCase
         $this->assertStringContainsString('"Escola Alfa";10/2026', $csv);
         $this->assertStringContainsString('"Aluno Beta";Comissão;1000,00;10,00;100,00', $csv);
 
+        $this->assertStringStartsWith('%PDF-', $this->get(route('commission-invoices.pdf', $invoice))->assertOk()->getContent());
+
         $this->actingAs($this->user('collector'));
         $this->get(route('commission-invoices.csv', $invoice))->assertForbidden();
+        $this->get(route('commission-invoices.pdf', $invoice))->assertForbidden();
     }
 }

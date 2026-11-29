@@ -76,6 +76,11 @@ class MonthlyStatement extends Page
                 ->label('Exportar CSV')
                 ->icon(Heroicon::ArrowDownTray)
                 ->url(fn (): string => route('school-statements.csv', ['school' => (int) $this->schoolId, 'month' => substr($this->month, 0, 7)])),
+            Action::make('pdf')
+                ->label('Exportar PDF')
+                ->icon(Heroicon::DocumentArrowDown)
+                ->color('gray')
+                ->url(fn (): string => route('school-statements.pdf', ['school' => (int) $this->schoolId, 'month' => substr($this->month, 0, 7)])),
         ];
     }
 }

@@ -98,6 +98,8 @@ class CommissionInvoiceResource extends Resource
                 ViewAction::make(),
                 Action::make('csv')->label('CSV')->icon(Heroicon::ArrowDownTray)->color('gray')
                     ->url(fn (CommissionInvoice $r): string => route('commission-invoices.csv', $r)),
+                Action::make('pdf')->label('PDF')->icon(Heroicon::DocumentArrowDown)->color('gray')
+                    ->url(fn (CommissionInvoice $r): string => route('commission-invoices.pdf', $r)),
             ]);
     }
 

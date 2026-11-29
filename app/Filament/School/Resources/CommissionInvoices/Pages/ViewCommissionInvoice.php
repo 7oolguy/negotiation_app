@@ -20,6 +20,8 @@ class ViewCommissionInvoice extends ViewRecord
         return [
             Action::make('csv')->label('Exportar CSV')->icon(Heroicon::ArrowDownTray)
                 ->url(fn (): string => route('commission-invoices.csv', $this->record)),
+            Action::make('pdf')->label('Exportar PDF')->icon(Heroicon::DocumentArrowDown)->color('gray')
+                ->url(fn (): string => route('commission-invoices.pdf', $this->record)),
         ];
     }
 }

@@ -2,10 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\AuthorizesSchoolStatement;
 use App\Models\School;
-use App\Models\User;
 use App\Services\AuditLogger;
-use App\Services\PaymentReconciliationService;
 use App\Services\SchoolStatementService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -14,13 +13,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** Prestação de contas as CSV (pt-BR: ";" separator, decimal comma, UTF-8 BOM). */
 class SchoolStatementCsvController extends Controller
 {
+    use AuthorizesSchoolStatement;
+
     public function __invoke(Request $request, School $school, string $month): StreamedResponse
     {
-        $user = $request->user();
-        $isOwnSchool = $user instanceof User && $user->isSchoolScoped() && $user->canAccessSchoolId((int) $school->getKey());
-        $isFinance = $user instanceof User && ! $user->isSchoolScoped() && $user->hasAnyRole(PaymentReconciliationService::FINANCE_ROLES);
-        abort_unless($isOwnSchool || $isFinance, 403);
-        abort_unless(preg_match('/^\d{4}-\d{2}$/', $month) === 1, 404);
+        $this->authorizeStatement($request->user(), $school, $month);
 
         $s = app(SchoolStatementService::class)->forMonth((int) $school->getKey(), CarbonImmutable::parse($month.'-01'));
         AuditLogger::log(event: 'school_statement_exported', auditable: $school, metadata: ['month' => $month]);

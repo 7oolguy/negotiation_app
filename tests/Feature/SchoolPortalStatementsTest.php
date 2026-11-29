@@ -132,6 +132,12 @@ class SchoolPortalStatementsTest extends TestCase
         $this->assertStringContainsString('"Aluno Gama";ERP-77;"Direto à escola";Pagamento;300,00', $csv);
 
         $this->get(route('school-statements.csv', ['school' => $this->schoolB->id, 'month' => '2026-10']))->assertForbidden();
+
+        // PDF: same data and rules as the CSV.
+        $pdf = $this->get(route('school-statements.pdf', ['school' => $this->schoolA->id, 'month' => '2026-10']))
+            ->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $pdf->getContent());
+        $this->get(route('school-statements.pdf', ['school' => $this->schoolB->id, 'month' => '2026-10']))->assertForbidden();
         $this->actingAs($this->user('collector'))
             ->get(route('school-statements.csv', ['school' => $this->schoolA->id, 'month' => '2026-10']))->assertForbidden();
     }
@@ -160,6 +166,8 @@ class SchoolPortalStatementsTest extends TestCase
         $this->get(ViewCommissionInvoice::getUrl(['record' => $invoiceB], panel: 'escola'))->assertNotFound();
         $this->get(route('commission-invoices.csv', $invoiceA))->assertOk();
         $this->get(route('commission-invoices.csv', $invoiceB))->assertForbidden();
+        $this->assertStringStartsWith('%PDF-', $this->get(route('commission-invoices.pdf', $invoiceA))->assertOk()->getContent());
+        $this->get(route('commission-invoices.pdf', $invoiceB))->assertForbidden();
 
         $line = $invoiceA->lines()->first();
         Livewire::test(LinesRelationManager::class, ['ownerRecord' => $invoiceA, 'pageClass' => ViewCommissionInvoice::class])
