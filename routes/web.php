@@ -14,6 +14,9 @@ use App\Http\Controllers\StaffHomeController;
 use App\Livewire\App\CollectorDesk;
 use App\Livewire\App\Debts\Index as StaffDebts;
 use App\Livewire\App\Debts\Show as StaffDebt;
+use App\Livewire\App\Legal\Cases\Index as JudicialCases;
+use App\Livewire\App\Legal\Cases\Show as JudicialCaseShow;
+use App\Livewire\App\Legal\Desk as LegalDesk;
 use App\Livewire\Portal\Dashboard as PortalDashboard;
 use App\Livewire\Portal\Debts\Index as PortalDebts;
 use App\Livewire\Portal\Debts\Show as PortalDebt;
@@ -71,6 +74,9 @@ Route::middleware(['auth', 'area:staff'])->prefix('app')->name('app.')->group(fu
     Route::get('/mesa', CollectorDesk::class)->name('desk');
     Route::get('/dividas', StaffDebts::class)->name('debts.index');
     Route::get('/dividas/{debt}', StaffDebt::class)->name('debts.show');
+    Route::get('/juridico', LegalDesk::class)->name('legal.desk');
+    Route::get('/juridico/casos', JudicialCases::class)->name('legal.cases.index');
+    Route::get('/juridico/casos/{case}', JudicialCaseShow::class)->name('legal.cases.show');
     Route::view('/conta', 'app.account')->name('account');
 });
 

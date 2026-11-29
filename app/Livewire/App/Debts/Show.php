@@ -21,8 +21,8 @@ use Livewire\WithFileUploads;
 
 /**
  * Debt case page for the operations team: summary, the case actions (log a
- * contact, move status, holds, assign, schedule a task) and tabs. Agreements
- * and charges are child components. Every write goes through the services.
+ * contact, move status, holds, assign, schedule a task) and tabs. Agreements,
+ * charges and the legal tabs are child components. Every write goes through the services.
  */
 #[Layout('components.layouts.app')]
 class Show extends Component
@@ -30,6 +30,9 @@ class Show extends Component
     use OperatesOnDebt, WithFileUploads;
 
     public const TABS = ['historico' => 'Histórico', 'tarefas' => 'Tarefas', 'acordos' => 'Acordos', 'cobrancas' => 'Cobranças', 'pagamentos' => 'Pagamentos', 'atribuicoes' => 'Atribuições'];
+
+    /** Shown (and reachable) only for the legal team: legal records are privileged. */
+    public const LEGAL_TABS = ['serasa' => 'Serasa', 'notificacoes' => 'Notificações', 'judicial' => 'Judicial'];
 
     public const HOLDS = [
         DebtLifecycleService::HOLD_DISPUTED => 'Contestação',
@@ -221,13 +224,17 @@ class Show extends Component
     {
         $this->debt->load(['school', 'student', 'guardian', 'activeAssignment.collector']);
         $lifecycle = app(DebtLifecycleService::class);
-        $tab = array_key_exists($this->tab, self::TABS) ? $this->tab : 'historico';
+        $isLegal = LegalEscalationService::isLegalUser($this->user());
+        $tabs = $isLegal ? self::TABS + self::LEGAL_TABS : self::TABS;
+        // Normalize the property itself: the view reads $tab from it, and a legal tab
+        // typed in the URL by someone outside the legal team must fall back.
+        $tab = $this->tab = array_key_exists($this->tab, $tabs) ? $this->tab : 'historico';
 
         return view('livewire.app.debts.show', [
             'tab' => $tab,
+            'tabs' => $tabs,
             'nextStatuses' => collect($lifecycle->allowedNextStatuses($this->debt))->mapWithKeys(fn (string $s): array => [$s => Debt::STATUSES[$s] ?? $s])->all(),
             'canAssign' => Gate::allows('create', DebtAssignment::class),
-            'isLegal' => LegalEscalationService::isLegalUser($this->user()),
             'actions' => $tab === 'historico' ? $this->debt->collectionActions()->with('user')->latest('acted_at')->get() : collect(),
             'tasks' => $tab === 'tarefas' ? $this->debt->collectionTasks()->with('assignee')->orderByRaw("status = 'pending' desc")->orderBy('due_at')->get() : collect(),
             'assignments' => $tab === 'atribuicoes' ? $this->debt->assignments()->with(['collector', 'assignedBy'])->latest('assigned_at')->get() : collect(),

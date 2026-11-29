@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Filament\Pages\CollectorWorkspace;
 use App\Models\Debt;
 use App\Models\User;
+use App\Services\LegalEscalationService;
 
 /**
  * Sidebar of the staff area. Each desk is added here as it moves out of
@@ -19,6 +20,8 @@ class StaffNavigation
             ['label' => 'Início', 'route' => 'app.dashboard', 'visible' => true],
             ['label' => 'Mesa do Cobrador', 'route' => 'app.desk', 'visible' => CollectorWorkspace::canAccess()],
             ['label' => 'Dívidas', 'route' => 'app.debts.index', 'visible' => $user->can('viewAny', Debt::class), 'match' => 'app.debts.*'],
+            ['label' => 'Mesa do Jurídico', 'route' => 'app.legal.desk', 'visible' => LegalEscalationService::isLegalUser($user)],
+            ['label' => 'Casos judiciais', 'route' => 'app.legal.cases.index', 'visible' => LegalEscalationService::isLegalUser($user), 'match' => 'app.legal.cases.*'],
         ];
 
         return collect($items)

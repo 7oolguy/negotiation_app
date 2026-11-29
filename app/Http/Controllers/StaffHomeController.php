@@ -20,7 +20,7 @@ class StaffHomeController extends Controller
             ['label' => 'Mesa do Cobrador', 'description' => 'Carteira atribuída e tarefas do dia.',
                 'allowed' => fn () => CollectorWorkspace::canAccess(), 'url' => fn () => route('app.desk')],
             ['label' => 'Mesa do Jurídico', 'description' => 'Decisões pendentes e prazos.',
-                'allowed' => fn () => LegalWorkspace::canAccess(), 'url' => fn () => LegalWorkspace::getUrl(panel: 'admin')],
+                'allowed' => fn () => LegalWorkspace::canAccess(), 'url' => fn () => route('app.legal.desk')],
             ['label' => 'Atribuição de recuperações', 'description' => 'Fila do financeiro para comissão.',
                 'allowed' => fn () => AttributionDecisionResource::canViewAny(), 'url' => fn () => AttributionDecisionResource::getUrl(panel: 'admin')],
             ['label' => 'Relatórios gerenciais', 'description' => 'Canais, recuperação, produtividade e aging.',

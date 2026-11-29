@@ -1,5 +1,4 @@
 @php
-    use App\Filament\Resources\Debts\DebtResource;
     use App\Filament\Support\Money;
     use App\Livewire\App\Debts\Show;
     use App\Models\CollectionAction;
@@ -43,10 +42,6 @@
             <x-ui.button variant="secondary" type="button" wire:click="open('assign')">Atribuir cobrador</x-ui.button>
         @endif
         <x-ui.button variant="secondary" type="button" wire:click="open('task')">Nova tarefa</x-ui.button>
-        @if ($isLegal)
-            {{-- Legal tabs move here in the next phase. --}}
-            <x-ui.button variant="ghost" :href="DebtResource::getUrl('view', ['record' => $debt], panel: 'admin')">Jurídico (painel atual)</x-ui.button>
-        @endif
     </div>
 
     @if ($flash)
@@ -133,7 +128,7 @@
     {{-- Tabs --}}
     <div>
         <nav class="mb-4 flex flex-wrap gap-1 border-b border-border" aria-label="Seções do caso">
-            @foreach (Show::TABS as $key => $label)
+            @foreach ($tabs as $key => $label)
                 <button type="button" wire:click="$set('tab', '{{ $key }}')" @class([
                     '-mb-px border-b-2 px-3 py-2 text-sm',
                     'border-primary font-medium text-foreground' => $tab === $key,
@@ -181,6 +176,19 @@
 
             @case('cobrancas')
                 <livewire:app.debts.tabs.charges :debt="$debt" :key="'charges-'.$debt->id" />
+                @break
+
+            {{-- Legal tabs: only in $tabs for the legal team; the components re-check it. --}}
+            @case('serasa')
+                <livewire:app.debts.tabs.serasa :debt="$debt" :key="'serasa-'.$debt->id" />
+                @break
+
+            @case('notificacoes')
+                <livewire:app.debts.tabs.notices :debt="$debt" :key="'notices-'.$debt->id" />
+                @break
+
+            @case('judicial')
+                <livewire:app.debts.tabs.judicial :debt="$debt" :key="'judicial-'.$debt->id" />
                 @break
 
             @case('pagamentos')
