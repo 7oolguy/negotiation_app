@@ -70,21 +70,25 @@ class PanelAccessTest extends TestCase
         $this->actingAs($user->fresh())->get('/admin')->assertForbidden();
     }
 
-    public function test_school_users_need_an_assigned_school(): void
+    public function test_school_users_use_only_the_portal_and_only_with_a_school(): void
     {
-        $this->actingAs($this->user('school_viewer'))->get('/admin')->assertForbidden();
-        $this->actingAs($this->user('school_viewer', school: School::factory()->create()))->get('/admin')->assertOk();
+        $withSchool = $this->user('school_viewer', school: School::factory()->create());
+        $withoutSchool = $this->user('school_viewer');
+
+        $this->actingAs($withSchool)->get('/admin')->assertForbidden();
+        $this->actingAs($withSchool)->get('/escola')->assertOk();
+        $this->actingAs($withoutSchool)->get('/escola')->assertForbidden();
+
+        // Operations staff stay out of the portal.
+        $this->actingAs($this->user('manager'))->get('/escola')->assertForbidden();
     }
 
     public function test_policies_are_enforced_over_http_once_inside_the_panel(): void
     {
-        $schoolA = School::factory()->create();
-        $schoolB = School::factory()->create();
-        $viewer = $this->user('school_viewer', ['ViewAny:Debt', 'View:Debt'], $schoolA);
+        $collector = $this->user('collector', ['ViewAny:Debt', 'View:Debt']);
 
-        $this->actingAs($viewer);
-        $this->get(ViewDebt::getUrl(['record' => $this->debt($schoolA)]))->assertOk();
-        $this->get(ViewDebt::getUrl(['record' => $this->debt($schoolB)]))->assertNotFound(); // scoped query hides it
-        $this->get(UserResource::getUrl())->assertForbidden();
+        $this->actingAs($collector);
+        $this->get(ViewDebt::getUrl(['record' => $this->debt(School::factory()->create())]))->assertOk();
+        $this->get(UserResource::getUrl())->assertForbidden(); // UserPolicy: needs the ViewAny:User permission
     }
 }

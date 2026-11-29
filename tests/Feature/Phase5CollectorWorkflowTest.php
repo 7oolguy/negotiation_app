@@ -200,9 +200,10 @@ class Phase5CollectorWorkflowTest extends TestCase
             ->assertCanSeeTableRecords([$publicActionA])
             ->assertCanNotSeeTableRecords([$internalActionA]);
 
-        // Own school debt opens; a forged School B debt URL is scoped out (404, no existence leak).
-        $this->get(ViewDebt::getUrl(['record' => $debtA]))->assertOk();
-        $this->get(ViewDebt::getUrl(['record' => $debtB]))->assertNotFound();
+        // School users never enter /admin (portal only); cross-school scoping of the
+        // portal itself is covered over HTTP in SchoolPortalTest.
+        $this->get(ViewDebt::getUrl(['record' => $debtA]))->assertForbidden();
+        $this->get(ViewDebt::getUrl(['record' => $debtB]))->assertForbidden();
 
         // Evidence downloads: allowed for School A public, forbidden for School A internal & School B.
         $this->get(route('collection-actions.evidence', $publicActionA))->assertOk();

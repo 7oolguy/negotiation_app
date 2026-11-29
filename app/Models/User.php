@@ -41,8 +41,8 @@ class User extends Authenticatable implements FilamentUser
 
     /**
      * Panel gate, checked by Filament on every request: only active users
-     * with a role, and school users only once a school is assigned. The
-     * school portal (/escola) is for school users only.
+     * with a role. School users only reach the portal (/escola) and only
+     * once a school is assigned; everyone else only reaches /admin.
      * Without this, Filament lets everyone in locally and nobody in production.
      */
     public function canAccessPanel(Panel $panel): bool
@@ -51,14 +51,13 @@ class User extends Authenticatable implements FilamentUser
             return false;
         }
 
-        $hasSchool = ! $this->isSchoolScoped() || $this->schools()->exists();
-
-        // School portal: school users only (operations work in /admin).
+        // Each audience has its own panel: schools use the read-only portal
+        // (/escola, only once a school is assigned); operations use /admin.
         if ($panel->getId() === 'escola') {
-            return $this->isSchoolScoped() && $hasSchool;
+            return $this->isSchoolScoped() && $this->schools()->exists();
         }
 
-        return $hasSchool;
+        return ! $this->isSchoolScoped();
     }
 
     /**
