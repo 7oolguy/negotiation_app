@@ -50,7 +50,8 @@ class SchoolPaymentAccountResource extends Resource
             Select::make('school_id')
                 ->label('Escola (vazio = todas da mantenedora)')
                 ->relationship('school', 'name')
-                ->searchable()->preload(),
+                ->searchable()->preload()
+                ->live(), // re-evaluates whether Mantenedora is required
             Select::make('provider')
                 ->label('Provedor')
                 ->options(fn (): array => collect(array_keys(config('payments.providers')))->mapWithKeys(fn ($k) => [$k => $k])->all())
@@ -77,7 +78,10 @@ class SchoolPaymentAccountResource extends Resource
             ->columns([
                 TextColumn::make('beneficiary_name')->label('Beneficiário')->searchable()
                     ->description(fn (SchoolPaymentAccount $r): string => $r->school?->name ?? 'Todas as escolas de '.($r->legalEntity?->legal_name ?? '—')),
-                TextColumn::make('beneficiary_document')->label('CNPJ'),
+                TextColumn::make('beneficiary_document')->label('CNPJ')
+                    ->formatStateUsing(fn (string $state): string => strlen($state) === 14
+                        ? vsprintf('%s.%s.%s/%s-%s', [substr($state, 0, 2), substr($state, 2, 3), substr($state, 5, 3), substr($state, 8, 4), substr($state, 12, 2)])
+                        : $state),
                 TextColumn::make('provider')->label('Provedor')->badge(),
                 TextColumn::make('verification_status')->label('Verificação')->badge()
                     ->formatStateUsing(fn (string $state): string => SchoolPaymentAccount::STATUSES[$state] ?? $state)
