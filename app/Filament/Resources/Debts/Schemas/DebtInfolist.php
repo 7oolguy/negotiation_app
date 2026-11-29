@@ -12,7 +12,8 @@ class DebtInfolist
 {
     public static function configure(Schema $schema): Schema
     {
-        $formatBrl = static fn (?int $cents): string => 'R$ '.number_format(((int) $cents) / 100, 2, ',', '.');
+        // Filament injects closure arguments by name: the value must be called $state, or it arrives as null.
+        $formatBrl = static fn (?int $state): string => 'R$ '.number_format(((int) $state) / 100, 2, ',', '.');
 
         return $schema
             ->components([
