@@ -51,7 +51,7 @@ class VersionsRelationManager extends RelationManager
                     ->label('Fixed fee (centavos)')
                     ->numeric()
                     ->minValue(0),
-                TextInput::make('attibution_window_days')
+                TextInput::make('attribution_window_days')
                     ->numeric()
                     ->minValue(0),
                 Select::make('psp_fee_treatment')
@@ -61,7 +61,7 @@ class VersionsRelationManager extends RelationManager
                         'absorb_by_system' => 'Absorb by System',
                         'split' => 'Split',
                     ]),
-                TextInput::make('billing_closing_days')
+                TextInput::make('billing_closing_day')
                     ->numeric()
                     ->minValue(1)
                     ->maxValue(31),
