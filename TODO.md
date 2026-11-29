@@ -72,10 +72,10 @@
 ## Phase 6 — Negotiations & Agreements
 *Turn active collections into structured, trackable agreements.*
 
-- [ ] Create `agreements` and `agreement_installments` migrations & models (original principal/fees, authorized discounts, entry payment, installment schedule, acceptance evidence)
-- [ ] Build Agreement Service: enforce state separation between **Promise**, **Signed Agreement**, and **Confirmed Payment**; keep original `debt_installments` immutable
-- [ ] Add Agreement builder/approval flow inside the Debt case view (respecting school-authorized discount/installment limits)
-- [ ] Add tests confirming promises/agreements alone never mark a debt settled or trigger commissions
+- [x] Create `agreements` and `agreement_installments` migrations & models (original principal/fees, authorized discounts, entry payment, installment schedule, acceptance evidence)
+- [x] Build Agreement Service: enforce state separation between **Promise**, **Signed Agreement**, and **Confirmed Payment**; keep original `debt_installments` immutable
+- [x] Add Agreement builder/approval flow inside the Debt case view (respecting school-authorized discount/installment limits)
+- [x] Add tests confirming promises/agreements alone never mark a debt settled or trigger commissions
 
 ---
 

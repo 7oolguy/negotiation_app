@@ -113,6 +113,11 @@ class Debt extends Model
         return $this->hasMany(CollectionTask::class);
     }
 
+    public function agreements(): HasMany
+    {
+        return $this->hasMany(Agreement::class);
+    }
+
     public function totalAmountCents(): int
     {
         return (int) $this->principal_cents

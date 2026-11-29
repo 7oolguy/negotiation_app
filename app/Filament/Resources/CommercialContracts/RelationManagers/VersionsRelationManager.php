@@ -77,6 +77,8 @@ class VersionsRelationManager extends RelationManager
                 KeyValue::make('rate_tiers')
                     ->columnSpanFull(),
                 KeyValue::make('approval_rules')
+                    // Keys read by AgreementService; a missing key sends proposals to manager approval.
+                    ->helperText('Chaves de negociação: max_discount_bps (desconto máx., 100 = 1%), max_installments (parcelas máx.), min_entry_bps (entrada mín., 100 = 1%). Sem limite configurado, a proposta exige aprovação do gestor.')
                     ->columnSpanFull(),
             ]);
     }
