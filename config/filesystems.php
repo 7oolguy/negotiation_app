@@ -30,10 +30,12 @@ return [
 
     'disks' => [
 
+        // Same root as "private": never serve it over HTTP (no storage/{path}
+        // route). Private files leave only through authorized, audited controllers.
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],
