@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\CommercialContract;
 use App\Models\ContractVersion;
+use App\Models\School;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Arr;
@@ -85,5 +86,26 @@ class ContractVersioningService
             ->where(fn ($q) => $q->whereNull('effective_to')->orWhere('effective_to', '>=', $date))
             ->orderByDesc('version_number')
             ->first();
+    }
+
+    /**
+     * Version in effect for a school on a date: a school-level active contract
+     * wins over a mantenedora-level one.
+     */
+    public function resolveForSchool(School $school, ?CarbonInterface $at = null): ?ContractVersion
+    {
+        $contract = CommercialContract::query()
+            ->where('status', 'active')
+            ->where(function ($q) use ($school): void {
+                $q->where('school_id', $school->getKey());
+
+                if ($school->legal_entity_id !== null) {
+                    $q->orWhere(fn ($q) => $q->whereNull('school_id')->where('legal_entity_id', $school->legal_entity_id));
+                }
+            })
+            ->orderByRaw('school_id IS NULL') // school-specific first
+            ->first();
+
+        return $contract ? $this->resolveEffectiveVersion($contract, $at) : null;
     }
 }

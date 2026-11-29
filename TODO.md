@@ -94,12 +94,12 @@
 ## Phase 8 — Attribution, Commission Ledger & Monthly Billing
 *Prove collection attribution, hold disputes, and invoice schools accurately.*
 
-- [ ] Create `attribution_decisions`, `attribution_evidence`, and `commission_disputes` migrations & models
-- [ ] Build Attribution Engine Service: evaluate verified `payment_allocations` against governing `contract_version` + documented `collection_actions`; enforce **manual approval required** for direct/external school payments
-- [ ] Create immutable `commission_entries` ledger (reversals/refunds create compensating negative entries, never deletes)
-- [ ] Create `commission_invoices` and `commission_invoice_lines` + Monthly Closing Service (idempotent retry, excludes `disputed` items on hold, prevents double-invoicing)
+- [x] Create `attribution_decisions`, `attribution_evidence`, and `commission_disputes` migrations & models
+- [x] Build Attribution Engine Service: evaluate verified `payment_allocations` against governing `contract_version` + documented `collection_actions`; enforce **manual approval required** for direct/external school payments
+- [x] Create immutable `commission_entries` ledger (reversals/refunds create compensating negative entries, never deletes)
+- [x] Create `commission_invoices` and `commission_invoice_lines` + Monthly Closing Service (idempotent retry, excludes `disputed` items on hold, prevents double-invoicing)
 - [ ] Build Finance Review Queue in Filament (external payments approval, disputed commissions, monthly closing & invoice export)
-- [ ] Add comprehensive unit/feature tests for every commission invariant
+- [x] Add comprehensive unit/feature tests for every commission invariant
 
 ---
 
