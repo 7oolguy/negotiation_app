@@ -131,7 +131,7 @@
 - [ ] Verify private disk downloads use signed/authorized controller routes (no public storage leaks)
 - [ ] Backup & restore dry-run on SQLite / target production DB
 - [ ] Legal & accounting sign-off on commercial contract rules + PSP sandbox-to-production checklist
-- [ ] Implement `FilamentUser::canAccessPanel()` on `User` (block inactive/unassigned users from `/admin` before production)
+- [x] Implement `FilamentUser::canAccessPanel()` on `User` (block inactive/unassigned users from `/admin` before production)
 
 ---
 
