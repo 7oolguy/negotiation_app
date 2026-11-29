@@ -14,6 +14,8 @@ use App\Models\School;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -218,5 +220,31 @@ class LegalEntityAndSchoolTest extends TestCase
 
         Livewire::test(ListLegalEntities::class)->assertForbidden();
         Livewire::test(ListSchools::class)->assertForbidden();
+    }
+
+    public function test_school_logo_rejects_svg_but_accepts_raster_images(): void
+    {
+        Storage::fake('public');
+        $legalEntity = LegalEntity::factory()->create();
+        $form = fn (string $cnpj, array $files): array => [
+            'legal_entity_id' => $legalEntity->id, 'name' => "Escola {$cnpj}", 'legal_name' => "Escola {$cnpj} Ltda",
+            'cnpj' => $cnpj, 'email' => "{$cnpj}@escola.edu.br", 'phone' => '(11) 97777-6666', 'address' => 'Rua Augusta, 200',
+            'city' => 'Sao Paulo', 'state' => 'SP', 'zip_code' => '01305000', 'country' => 'Brasil', 'status' => 'active', ...$files,
+        ];
+        // SVG on the public disk would run its scripts on the app's origin when opened directly.
+        $svg = fn (string $name) => UploadedFile::fake()->createWithContent($name, '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(document.cookie)"/>');
+
+        Livewire::test(CreateSchool::class)
+            ->fillForm($form('44555666000154', ['logo' => $svg('logo.svg'), 'favicon' => $svg('favicon.svg')]))
+            ->call('create')
+            ->assertHasFormErrors(['logo', 'favicon']);
+
+        Livewire::test(CreateSchool::class)
+            ->fillForm($form('55666777000145', ['logo' => UploadedFile::fake()->image('logo.png'), 'favicon' => UploadedFile::fake()->image('favicon.png')]))
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $school = School::where('cnpj', '55666777000145')->sole();
+        Storage::disk('public')->assertExists($school->logo);
     }
 }

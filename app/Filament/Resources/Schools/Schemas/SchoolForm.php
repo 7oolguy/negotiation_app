@@ -66,17 +66,19 @@ class SchoolForm
                     ->columnSpanFull()
                     ->columns(2)
                     ->components([
+                        // No SVG: files on the public disk are served from the app's own
+                        // origin, and an SVG opened directly runs its embedded scripts.
                         FileUpload::make('logo')
                             ->image()
                             ->disk('public')
                             ->directory('schools/logos')
-                            ->acceptedFileTypes(['image/jpeg', 'image/webp', 'image/png', 'image/svg+xml']),
+                            ->acceptedFileTypes(['image/jpeg', 'image/webp', 'image/png']),
                         FileUpload::make('favicon')
                             ->image()
                             ->disk('public')
                             ->directory('schools/favicons')
-                            ->acceptedFileTypes(['image/x-icon', 'image/vnd.microsoft.icon', 'image/jpeg', 'image/webp', 'image/png', 'image/svg+xml']),
-                    ])
+                            ->acceptedFileTypes(['image/x-icon', 'image/vnd.microsoft.icon', 'image/jpeg', 'image/webp', 'image/png']),
+                    ]),
             ]);
     }
 }
