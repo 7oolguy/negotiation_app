@@ -249,19 +249,34 @@ class PaymentReconciliationService
             ->first();
 
         if ($transaction === null) {
-            $transaction = PaymentTransaction::create([
-                'payment_charge_id' => $charge->getKey(),
-                'source' => PaymentTransaction::SOURCE_PLATFORM,
-                'type' => PaymentTransaction::TYPE_PAYMENT,
-                'provider' => $provider,
-                'provider_transaction_id' => $event->providerTransactionId,
-                'amount_cents' => $event->amountCents,
-                'fee_cents' => $event->feeCents,
-                'status' => PaymentTransaction::STATUS_CONFIRMED,
-                'paid_at' => $event->occurredAt ?? now(),
-            ]);
+            try {
+                // Savepoint: if a concurrent event for the same payment wins the
+                // insert, only this block rolls back (row locks cannot guard a
+                // row that does not exist yet; the unique key is the backstop).
+                $transaction = DB::transaction(function () use ($provider, $charge, $event): PaymentTransaction {
+                    $transaction = PaymentTransaction::create([
+                        'payment_charge_id' => $charge->getKey(),
+                        'source' => PaymentTransaction::SOURCE_PLATFORM,
+                        'type' => PaymentTransaction::TYPE_PAYMENT,
+                        'provider' => $provider,
+                        'provider_transaction_id' => $event->providerTransactionId,
+                        'amount_cents' => $event->amountCents,
+                        'fee_cents' => $event->feeCents,
+                        'status' => PaymentTransaction::STATUS_CONFIRMED,
+                        'paid_at' => $event->occurredAt ?? now(),
+                    ]);
 
-            $this->allocateAcrossItems($transaction, $charge);
+                    $this->allocateAcrossItems($transaction, $charge);
+
+                    return $transaction;
+                });
+            } catch (UniqueConstraintViolationException) {
+                // The other event already recorded and allocated this payment; continue with its row.
+                $transaction = PaymentTransaction::where('provider', $provider)
+                    ->where('provider_transaction_id', $event->providerTransactionId)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+            }
         }
 
         // Never downgrade: a late "confirmed" after "settled" changes nothing.
@@ -298,19 +313,27 @@ class PaymentReconciliationService
             throw new DomainException('Estorno maior que o saldo não estornado do pagamento.');
         }
 
-        $refund = PaymentTransaction::create([
-            'payment_charge_id' => $charge->getKey(),
-            'parent_transaction_id' => $payment->getKey(),
-            'source' => PaymentTransaction::SOURCE_PLATFORM,
-            'type' => PaymentTransaction::TYPE_REFUND,
-            'provider' => $provider,
-            'provider_transaction_id' => $event->providerTransactionId,
-            'amount_cents' => $event->amountCents,
-            'status' => PaymentTransaction::STATUS_CONFIRMED,
-            'paid_at' => $event->occurredAt ?? now(),
-        ]);
+        try {
+            // Savepoint, as in confirmPayment: a concurrent event for the same refund may insert it first.
+            DB::transaction(function () use ($provider, $charge, $event, $payment): void {
+                $refund = PaymentTransaction::create([
+                    'payment_charge_id' => $charge->getKey(),
+                    'parent_transaction_id' => $payment->getKey(),
+                    'source' => PaymentTransaction::SOURCE_PLATFORM,
+                    'type' => PaymentTransaction::TYPE_REFUND,
+                    'provider' => $provider,
+                    'provider_transaction_id' => $event->providerTransactionId,
+                    'amount_cents' => $event->amountCents,
+                    'status' => PaymentTransaction::STATUS_CONFIRMED,
+                    'paid_at' => $event->occurredAt ?? now(),
+                ]);
 
-        $this->allocator->reverse($refund, $payment, $event->amountCents);
+                $this->allocator->reverse($refund, $payment, $event->amountCents);
+            });
+        } catch (UniqueConstraintViolationException) {
+            // Already recorded (and reversed) by the concurrent event.
+        }
+
         $this->refreshChargeStatus($charge);
 
         return ProviderWebhookEvent::STATUS_PROCESSED;

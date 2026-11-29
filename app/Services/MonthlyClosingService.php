@@ -59,7 +59,9 @@ class MonthlyClosingService
                     ->get();
 
                 if ($entries->isEmpty()) {
-                    return null;
+                    // A concurrent closing may have taken every entry since the
+                    // check above: report its invoice, not "nothing to invoice".
+                    return $this->find($school, $start);
                 }
 
                 $invoice = CommissionInvoice::create([
