@@ -38,4 +38,14 @@ public function debt(): BelongsTo
     return $this->belongsTo(Debt::class);
 }
 
+public function totalCents(): int
+{
+    return $this->principal_cents + $this->interest_cents + $this->fine_cents + $this->correction_cents;
+}
+
+public function remainingCents(): int
+{
+    return max(0, $this->totalCents() - $this->paid_cents);
+}
+
 }

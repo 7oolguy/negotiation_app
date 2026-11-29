@@ -118,6 +118,25 @@ class Debt extends Model
         return $this->hasMany(Agreement::class);
     }
 
+    public function paymentAllocations(): HasMany
+    {
+        return $this->hasMany(PaymentAllocation::class);
+    }
+
+    /**
+     * Agreement that payments should go to: a signed formal agreement or an
+     * approved promise. Null means payments go to the original installments.
+     */
+    public function activeAgreement(): ?Agreement
+    {
+        return $this->agreements()
+            ->where(fn (Builder $q) => $q
+                ->where(fn (Builder $q) => $q->where('kind', Agreement::KIND_AGREEMENT)->where('status', Agreement::STATUS_SIGNED))
+                ->orWhere(fn (Builder $q) => $q->where('kind', Agreement::KIND_PROMISE)->where('status', Agreement::STATUS_APPROVED)))
+            ->latest('id')
+            ->first();
+    }
+
     public function totalAmountCents(): int
     {
         return (int) $this->principal_cents
