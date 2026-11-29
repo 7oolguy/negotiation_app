@@ -10,6 +10,7 @@ use App\Http\Controllers\PayerPaymentController;
 use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\SchoolStatementCsvController;
 use App\Http\Controllers\SchoolStatementPdfController;
+use App\Http\Controllers\StaffHomeController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -54,3 +55,14 @@ Route::post('/webhooks/payments/{provider}', PaymentWebhookController::class)
 Route::get('/pagar/{token}', PayerPaymentController::class)
     ->middleware('throttle:30,1')
     ->name('payer.charge');
+
+// Custom web app (Fortify auth). Filament (/admin) stays as the admin back-office.
+Route::middleware(['auth', 'area:staff'])->prefix('app')->name('app.')->group(function (): void {
+    Route::get('/', StaffHomeController::class)->name('dashboard');
+    Route::view('/conta', 'app.account')->name('account');
+});
+
+Route::middleware(['auth', 'area:portal'])->prefix('portal')->name('portal.')->group(function (): void {
+    Route::view('/', 'portal.dashboard')->name('dashboard');
+    Route::view('/conta', 'portal.account')->name('account');
+});

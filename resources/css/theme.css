@@ -1,0 +1,67 @@
+/*
+ * BomTrato design tokens: the ONE place to change the look of the web app.
+ *
+ * Every color, font, radius and shadow used by the /app and /portal screens
+ * comes from these variables (mapped to Tailwind utilities in app.css and
+ * used by the components in resources/views/components/ui). A redesign
+ * means editing this file; screens never hard-code colors.
+ *
+ * Current values: approved identity (BOMTRATO_AGENT_CONTEXT.md §3.5),
+ * minimalist black & white. Not final.
+ */
+
+:root {
+    /* Brand */
+    --bt-primary: #09090b;            /* buttons, active nav, headings accents */
+    --bt-on-primary: #fafafa;         /* text on top of --bt-primary */
+    --bt-secondary: #52525b;
+    --bt-accent: #f4f4f5;             /* hover / selected backgrounds */
+
+    /* Surfaces & text */
+    --bt-background: #ffffff;
+    --bt-surface: #fafafa;            /* cards, sidebar */
+    --bt-text: #09090b;
+    --bt-text-muted: #71717a;
+    --bt-border: #e4e4e7;
+
+    /* Status (used sparingly, for operational state only) */
+    --bt-success: #16a34a;
+    --bt-warning: #d97706;
+    --bt-danger: #dc2626;
+
+    /* Typography */
+    --bt-font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --bt-font-heading: 'Manrope', 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+    /* Shape */
+    --bt-radius: 0.5rem;
+    --bt-radius-lg: 0.75rem;
+    --bt-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+}
+
+/* Dark mode follows the OS; add class="dark" on <html> to force it. */
+@media (prefers-color-scheme: dark) {
+    :root:not(.light) {
+        --bt-primary: #fafafa;
+        --bt-on-primary: #09090b;
+        --bt-secondary: #a1a1aa;
+        --bt-accent: #27272a;
+        --bt-background: #09090b;
+        --bt-surface: #18181b;
+        --bt-text: #fafafa;
+        --bt-text-muted: #a1a1aa;
+        --bt-border: #27272a;
+    }
+}
+
+:root.dark {
+    --bt-primary: #fafafa;
+    --bt-on-primary: #09090b;
+    --bt-secondary: #a1a1aa;
+    --bt-accent: #27272a;
+    --bt-background: #09090b;
+    --bt-surface: #18181b;
+    --bt-text: #fafafa;
+    --bt-text-muted: #a1a1aa;
+    --bt-border: #27272a;
+}

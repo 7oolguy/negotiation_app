@@ -1,7 +1,13 @@
 <?php
 
+use App\Providers\AppServiceProvider;
+use App\Providers\Filament\AdminPanelProvider;
+use App\Providers\Filament\SchoolPanelProvider;
+use App\Providers\FortifyServiceProvider;
+
 return [
-    App\Providers\AppServiceProvider::class,
-    App\Providers\Filament\AdminPanelProvider::class,
-    App\Providers\Filament\SchoolPanelProvider::class,
+    AppServiceProvider::class,
+    AdminPanelProvider::class,
+    SchoolPanelProvider::class,
+    FortifyServiceProvider::class,
 ];

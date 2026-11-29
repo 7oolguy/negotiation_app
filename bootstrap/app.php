@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureArea;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -12,7 +13,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->redirectGuestsTo(fn () => route('filament.admin.auth.login'));
+        // Guests go to the web app login; Filament panels redirect to their own login pages.
+        $middleware->redirectGuestsTo(fn () => route('login'));
+        $middleware->alias(['area' => EnsureArea::class]);
         $middleware->validateCsrfTokens(except: ['webhooks/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

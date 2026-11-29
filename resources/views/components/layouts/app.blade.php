@@ -1,0 +1,24 @@
+{{-- Staff area (/app): sidebar navigation + content. Menu items: App\Support\StaffNavigation. --}}
+@props(['title' => null])
+
+<x-layouts.base :title="$title">
+    <div class="min-h-screen md:flex">
+        <aside class="border-b border-border bg-surface md:w-64 md:shrink-0 md:border-b-0 md:border-r">
+            <div class="flex h-full flex-col gap-6 p-4">
+                <a href="{{ route('app.dashboard') }}" class="font-heading text-xl font-bold tracking-tight">BomTrato</a>
+                <nav class="flex flex-col gap-1" aria-label="Principal">
+                    @foreach (\App\Support\StaffNavigation::for(auth()->user()) as $item)
+                        <x-ui.nav-link :href="$item['url']" :active="$item['active']">{{ $item['label'] }}</x-ui.nav-link>
+                    @endforeach
+                </nav>
+                <x-layouts.user-menu class="mt-auto" :account-url="route('app.account')" />
+            </div>
+        </aside>
+        <main class="flex-1 p-6 md:p-10">
+            @if ($title)
+                <h1 class="mb-6 text-2xl font-bold tracking-tight">{{ $title }}</h1>
+            @endif
+            {{ $slot }}
+        </main>
+    </div>
+</x-layouts.base>
