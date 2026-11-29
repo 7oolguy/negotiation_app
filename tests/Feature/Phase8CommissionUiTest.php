@@ -17,6 +17,7 @@ use App\Models\Guardian;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\AttributionService;
 use App\Services\ContractVersioningService;
 use App\Services\DebtLifecycleService;
 use App\Services\PaymentReconciliationService;
@@ -115,6 +116,36 @@ class Phase8CommissionUiTest extends TestCase
             ->callAction(TestAction::make('uphold')->table($entry->fresh()), data: ['resolution' => 'Ligação gravada comprova o contato.'])
             ->assertNotified('Contestação resolvida');
         $this->assertSame(CommissionDispute::STATUS_UPHELD, CommissionDispute::sole()->status);
+
+        // "Contestadas" filter: only entries with an open dispute.
+        $other = $this->attributeAnotherPayment();
+        $this->attributionDispute($other);
+        Livewire::test(ListCommissionEntries::class)
+            ->filterTable('disputed', true)
+            ->assertCanSeeTableRecords([$other])
+            ->assertCanNotSeeTableRecords([$entry])
+            ->filterTable('disputed', false)
+            ->assertCanSeeTableRecords([$entry])
+            ->assertCanNotSeeTableRecords([$other]);
+    }
+
+    /** Second recovered payment on a new debt, attributed; returns its commission entry. */
+    private function attributeAnotherPayment(): CommissionEntry
+    {
+        $debt = Debt::create(['school_id' => $this->school->id, 'student_id' => $this->debt->student_id, 'guardian_id' => $this->debt->guardian_id,
+            'principal_cents' => 50000, 'status' => Debt::STATUS_ACTIVE_COLLECTION]);
+        $action = app(DebtLifecycleService::class)->logAction($debt, ['channel' => CollectionAction::CHANNEL_PHONE, 'outcome' => 'contacted', 'acted_at' => now()->subDays(2)], $this->finance);
+        $service = app(PaymentReconciliationService::class);
+        $service->verifyExternalReport($service->reportExternalPayment($debt, 50000, CarbonImmutable::yesterday(), $this->finance), 50000, $this->finance, 'Ok.');
+        $decision = AttributionDecision::where('debt_id', $debt->id)->sole();
+        app(AttributionService::class)->decide($decision, true, $this->finance, 'Contato.', [$action->id]);
+
+        return CommissionEntry::where('attribution_decision_id', $decision->id)->sole();
+    }
+
+    private function attributionDispute(CommissionEntry $entry): void
+    {
+        app(AttributionService::class)->openDispute($entry, 'Em análise.', $this->finance);
     }
 
     public function test_finance_closes_the_month_and_exports_csv(): void
