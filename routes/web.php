@@ -5,6 +5,7 @@ use App\Http\Controllers\CollectionEvidenceController;
 use App\Http\Controllers\CommissionInvoiceCsvController;
 use App\Http\Controllers\ExternalPaymentEvidenceController;
 use App\Http\Controllers\PayerPaymentController;
+use App\Http\Controllers\SchoolStatementCsvController;
 use App\Http\Controllers\PaymentWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -24,6 +25,9 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/commission-invoices/{invoice}/csv', CommissionInvoiceCsvController::class)
         ->name('commission-invoices.csv');
+
+    Route::get('/school-statements/{school}/{month}/csv', SchoolStatementCsvController::class)
+        ->name('school-statements.csv');
 });
 
 // PSP notifications: no session/CSRF (excluded in bootstrap/app.php), signature checked by the adapter.

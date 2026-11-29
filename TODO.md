@@ -118,7 +118,7 @@
 
 - [x] Create read-only School Portal view/panel (scoped strictly to user's school(s), `is_internal` notes stripped)
 - [x] School dashboard: recovered vs. negotiated vs. open amounts, confirmed receipts, agreement progress
-- [ ] Monthly Financial Statement (*Prestação de Contas*) & Commission Invoice viewer + CSV/PDF export
+- [ ] Monthly Financial Statement (*Prestação de Contas*) & Commission Invoice viewer + CSV/PDF export — *statement, invoices, disputes and CSV done; PDF pending (needs a PDF library)*
 - [ ] Operational & Productivity reports for Managers (collections by channel, recovery rates, aging)
 
 ---
