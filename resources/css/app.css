@@ -15,6 +15,7 @@
     --color-on-primary: var(--bt-on-primary);
     --color-secondary: var(--bt-secondary);
     --color-accent: var(--bt-accent);
+    --color-brand: var(--bt-brand);
     --color-background: var(--bt-background);
     --color-surface: var(--bt-surface);
     --color-foreground: var(--bt-text);

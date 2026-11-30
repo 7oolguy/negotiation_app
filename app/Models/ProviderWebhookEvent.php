@@ -14,7 +14,7 @@ class ProviderWebhookEvent extends Model
     /** Depends on an event not received yet (out of order); retried later. */
     public const STATUS_DEFERRED = 'deferred';
 
-    /** Refers to a charge BomTrato does not know; needs finance review. */
+    /** Refers to a charge Avenca does not know; needs finance review. */
     public const STATUS_UNMATCHED = 'unmatched';
 
     public const STATUS_FAILED = 'failed';

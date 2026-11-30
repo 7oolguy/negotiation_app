@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
- * Payment the school says it received outside BomTrato. Proof alone is not
+ * Payment the school says it received outside Avenca. Proof alone is not
  * confirmation: only a finance verification turns it into a transaction.
  */
 class ExternalPaymentReport extends Model

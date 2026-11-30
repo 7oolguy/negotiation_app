@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Phase 7 — payments (Option A: money goes straight to the school's
- * beneficiary account at the PSP; BomTrato only issues and reconciles).
+ * beneficiary account at the PSP; Avenca only issues and reconciles).
  *
  * Distinct states, never collapsed:
  *   charge created  (payment_charges.status = created)
@@ -91,7 +91,7 @@ return new class extends Migration
             $table->index(['processing_status', 'created_at']);
         });
 
-        // School-reported payments made outside BomTrato. A report is not money until finance verifies it.
+        // School-reported payments made outside Avenca. A report is not money until finance verifies it.
         Schema::create('external_payment_reports', function (Blueprint $table) {
             $table->id();
             $table->foreignId('debt_id')->constrained()->restrictOnDelete();

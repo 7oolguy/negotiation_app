@@ -82,7 +82,7 @@ class SchoolPortalStatementsTest extends TestCase
         return $user;
     }
 
-    /** October: R$ 600 charged; R$ 600 paid via BomTrato; R$ 300 paid directly to the school. */
+    /** October: R$ 600 charged; R$ 600 paid via Avenca; R$ 300 paid directly to the school. */
     private function octoberActivity(): void
     {
         $account = SchoolPaymentAccount::create(['school_id' => $this->schoolA->id, 'provider' => 'fake', 'provider_account_ref' => 'acc',

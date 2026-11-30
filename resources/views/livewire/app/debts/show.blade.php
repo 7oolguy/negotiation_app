@@ -220,7 +220,7 @@
                     @foreach ($allocations as $allocation)
                         <tr wire:key="alloc-{{ $allocation->id }}">
                             <x-ui.td>{{ $allocation->transaction->paid_at->format('d/m/Y') }}</x-ui.td>
-                            <x-ui.td>{{ $allocation->transaction->source === PaymentTransaction::SOURCE_EXTERNAL ? 'Direto à escola' : 'BomTrato' }}</x-ui.td>
+                            <x-ui.td>{{ $allocation->transaction->source === PaymentTransaction::SOURCE_EXTERNAL ? 'Direto à escola' : config('app.name') }}</x-ui.td>
                             <x-ui.td>{{ $allocation->transaction->type === PaymentTransaction::TYPE_REFUND ? 'Estorno' : 'Pagamento' }}</x-ui.td>
                             <x-ui.td align="right">{{ Money::brl($allocation->amount_cents) }}</x-ui.td>
                         </tr>

@@ -7,7 +7,7 @@
     @endpush
 
     <main class="mx-auto max-w-md px-4 py-10">
-        <p class="mb-8 font-heading text-xl font-bold tracking-tight">BomTrato</p>
+        <div class="mb-8 text-xl"><x-brand.logo /></div>
 
         <x-ui.card>
             <p class="text-sm text-muted">Pagamento para</p>

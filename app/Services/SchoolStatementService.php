@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
  * - negotiated: agreements signed / promises approved in the month;
  * - received: confirmed money applied to the school's debts, net of refunds,
  *   split by who received it. Under Option A all money lands in the school's
- *   own accounts: via BomTrato (school's beneficiary account at the PSP) or
+ *   own accounts: via Avenca (school's beneficiary account at the PSP) or
  *   paid directly to the school.
  */
 class SchoolStatementService

@@ -96,7 +96,7 @@ class WebPortalTest extends TestCase
         return $debt;
     }
 
-    /** R$ 600 via BomTrato + R$ 300 paid directly to the school, both confirmed. */
+    /** R$ 600 via Avenca + R$ 300 paid directly to the school, both confirmed. */
     private function payments(): void
     {
         $account = SchoolPaymentAccount::create(['school_id' => $this->schoolA->id, 'provider' => 'fake', 'provider_account_ref' => 'acc',

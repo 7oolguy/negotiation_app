@@ -5,7 +5,7 @@
     <div class="min-h-screen md:flex">
         <aside class="border-b border-border bg-surface md:w-64 md:shrink-0 md:border-b-0 md:border-r">
             <div class="flex h-full flex-col gap-6 p-4">
-                <a href="{{ route('app.dashboard') }}" class="font-heading text-xl font-bold tracking-tight">BomTrato</a>
+                <a href="{{ route('app.dashboard') }}" class="text-xl"><x-brand.logo /></a>
                 <nav class="flex flex-col gap-1" aria-label="Principal">
                     @php $previousGroup = null; @endphp
                     @foreach (\App\Support\StaffNavigation::for(auth()->user()) as $item)

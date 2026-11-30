@@ -45,7 +45,11 @@ class AdminPanelProvider extends PanelProvider
             ->login()
             // Brand follows APP_NAME so a rename touches one setting.
             ->brandName(fn (): string => config('app.name'))
-            ->font('Inter')
+            ->brandLogo(fn () => view('filament.brand-logo'))
+            ->darkModeBrandLogo(fn () => view('filament.brand-logo', ['dark' => true]))
+            ->brandLogoHeight('1.6rem')
+            ->font('Geist') // brand typeface (same as the web app)
+            ->favicon(asset('favicon.svg'))
             ->colors([
                 'primary' => Color::Neutral,
                 'secondary' => Color::Neutral,

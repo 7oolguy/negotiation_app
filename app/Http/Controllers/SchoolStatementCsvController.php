@@ -32,7 +32,7 @@ class SchoolStatementCsvController extends Controller
             fputcsv($out, ['Prestação de contas', $school->name, $period], ';');
             fputcsv($out, ['Cobrado (Pix/boleto emitidos)', $money($s['charged_cents'])], ';');
             fputcsv($out, ['Negociado (acordos do mês)', $money($s['negotiated_cents'])], ';');
-            fputcsv($out, ['Recebido via BomTrato', $money($s['received_platform_cents'])], ';');
+            fputcsv($out, ['Recebido via '.config('app.name'), $money($s['received_platform_cents'])], ';');
             fputcsv($out, ['Pago direto à escola', $money($s['received_direct_cents'])], ';');
             fputcsv($out, ['Total recebido', $money($s['received_cents'])], ';');
             fputcsv($out, ['Comissão faturada', $s['commission_invoice'] ? $money($s['commission_invoice']->total_cents) : 'Mês não fechado'], ';');
@@ -44,7 +44,7 @@ class SchoolStatementCsvController extends Controller
                     CarbonImmutable::parse($r->paid_at)->format('d/m/Y'),
                     $r->student_name,
                     $r->external_reference,
-                    $r->source === 'external' ? 'Direto à escola' : 'BomTrato',
+                    $r->source === 'external' ? 'Direto à escola' : config('app.name'),
                     $r->type === 'refund' ? 'Estorno' : 'Pagamento',
                     $money((int) $r->amount_cents),
                 ], ';');

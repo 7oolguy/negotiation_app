@@ -11,12 +11,12 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * Parent commercial agreement governing BomTrato's commission and billing terms
+ * Parent commercial agreement governing Avenca's commission and billing terms
  * for a LegalEntity (mantenedora) and/or a specific School.
  */
 class CommercialContract extends Model
 {
-    use HasFactory, SoftDeletes, Auditable;
+    use Auditable, HasFactory, SoftDeletes;
 
     protected $fillable = [
         'legal_entity_id',

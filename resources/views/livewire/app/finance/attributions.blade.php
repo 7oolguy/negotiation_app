@@ -24,7 +24,7 @@
                 <x-ui.td class="whitespace-nowrap">{{ $d->allocation->transaction->paid_at?->format('d/m/Y H:i') }}</x-ui.td>
                 <x-ui.td>{{ $d->debt?->school?->name }}</x-ui.td>
                 <x-ui.td><a class="hover:underline" href="{{ route('app.debts.show', $d->debt_id) }}">#{{ $d->debt_id }} · {{ $d->debt?->student?->name }}</a></x-ui.td>
-                <x-ui.td><x-ui.badge :tone="$external ? 'warning' : 'neutral'">{{ $external ? 'Pago direto à escola' : 'BomTrato' }}</x-ui.badge></x-ui.td>
+                <x-ui.td><x-ui.badge :tone="$external ? 'warning' : 'neutral'">{{ $external ? 'Pago direto à escola' : config('app.name') }}</x-ui.badge></x-ui.td>
                 <x-ui.td align="right">{{ Money::brl($net($d)) }}</x-ui.td>
                 <x-ui.td>
                     <x-ui.badge :tone="match ($d->status) { AttributionDecision::STATUS_ATTRIBUTED => 'success', AttributionDecision::STATUS_NOT_ATTRIBUTED => 'neutral', default => 'warning' }">
@@ -47,7 +47,7 @@
                         <h2 class="font-semibold">Atribuir recuperação à cobrança</h2>
                         <p class="text-sm text-muted">
                             Pago em {{ $d->allocation->transaction->paid_at?->format('d/m/Y H:i') }} · valor líquido {{ Money::brl($net($d)) }} ·
-                            {{ $external ? 'pagamento direto à escola: exige análise criteriosa' : 'pago pelo BomTrato' }}
+                            {{ $external ? 'pagamento direto à escola: exige análise criteriosa' : 'pago pela plataforma' }}
                         </p>
                         <fieldset class="space-y-2">
                             <legend class="text-sm font-medium">Ações de cobrança que embasam a atribuição</legend>

@@ -22,7 +22,7 @@
     </style>
 </head>
 <body>
-    <footer>BomTrato · gerado em {{ now()->format('d/m/Y H:i') }}</footer>
+    <footer>{{ config('app.name') }} · gerado em {{ now()->format('d/m/Y H:i') }}</footer>
     @yield('content')
 </body>
 </html>
