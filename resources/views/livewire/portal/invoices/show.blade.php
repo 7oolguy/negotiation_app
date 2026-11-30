@@ -12,18 +12,18 @@
     @endif
 
     <div class="flex flex-wrap items-end justify-between gap-4">
-        <dl class="flex flex-wrap gap-8">
+        <dl class="flex flex-wrap gap-8" data-tour="pinvoice.summary">
             <div><dt class="text-sm text-muted">Escola</dt><dd class="font-medium">{{ $invoice->school?->name }}</dd></div>
             <div><dt class="text-sm text-muted">Competência</dt><dd class="font-medium">{{ $invoice->period_start->format('m/Y') }}</dd></div>
             <div><dt class="text-sm text-muted">Total</dt><dd class="font-heading text-lg font-bold tabular-nums">{{ Money::brl($invoice->total_cents) }}</dd></div>
         </dl>
-        <div class="flex gap-2">
+        <div class="flex gap-2" data-tour="pinvoice.exports">
             <x-ui.button variant="secondary" :href="route('commission-invoices.csv', $invoice)">CSV</x-ui.button>
             <x-ui.button variant="secondary" :href="route('commission-invoices.pdf', $invoice)">PDF</x-ui.button>
         </div>
     </div>
 
-    <x-ui.table :empty="$invoice->lines->isEmpty() ? 'Sem lançamentos.' : null">
+    <x-ui.table data-tour="pinvoice.lines" :empty="$invoice->lines->isEmpty() ? 'Sem lançamentos.' : null">
         <x-slot:head>
             <tr><x-ui.th>Aluno</x-ui.th><x-ui.th>Tipo</x-ui.th><x-ui.th align="right">Base</x-ui.th><x-ui.th align="right">Taxa</x-ui.th>
                 <x-ui.th align="right">Valor</x-ui.th><x-ui.th>Contestação</x-ui.th><x-ui.th></x-ui.th></tr>
@@ -51,7 +51,7 @@
                 </x-ui.td>
                 <x-ui.td align="right">
                     @if ($canContest && $contesting !== $entry->id)
-                        <x-ui.button variant="ghost" type="button" wire:click="$set('contesting', {{ $entry->id }})">Contestar</x-ui.button>
+                        <x-ui.button variant="ghost" type="button" data-tour="pinvoice.contest" wire:click="$set('contesting', {{ $entry->id }})">Contestar</x-ui.button>
                     @endif
                 </x-ui.td>
             </tr>

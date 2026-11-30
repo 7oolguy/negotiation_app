@@ -9,12 +9,12 @@
         <x-ui.alert :tone="$flash['tone']">{{ $flash['message'] }}</x-ui.alert>
     @endif
 
-    <div class="flex flex-wrap items-end gap-3">
+    <div class="flex flex-wrap items-end gap-3" data-tour="comm.filters">
         <div class="w-full sm:w-64"><x-ui.select name="schoolId" label="Escola" :options="$schools" placeholder="Todas" wire:model.live="schoolId" /></div>
         <div class="w-full sm:w-48"><x-ui.select name="disputed" label="Contestadas" :options="['1' => 'Sim', '0' => 'Não']" placeholder="Todas" wire:model.live="disputed" /></div>
     </div>
 
-    <x-ui.table :empty="$entries->isEmpty() ? 'Nenhum lançamento encontrado.' : null">
+    <x-ui.table data-tour="comm.table" :empty="$entries->isEmpty() ? 'Nenhum lançamento encontrado.' : null">
         <x-slot:head>
             <tr><x-ui.th>Lançado em</x-ui.th><x-ui.th>Escola</x-ui.th><x-ui.th>Dívida</x-ui.th><x-ui.th>Tipo</x-ui.th><x-ui.th align="right">Base</x-ui.th><x-ui.th align="right">Taxa</x-ui.th><x-ui.th align="right">Valor</x-ui.th><x-ui.th>Situação</x-ui.th><x-ui.th></x-ui.th></tr>
         </x-slot:head>
@@ -43,7 +43,7 @@
                         <x-ui.badge tone="success">A faturar</x-ui.badge>
                     @endif
                 </x-ui.td>
-                <x-ui.td align="right" class="space-x-1 whitespace-nowrap">
+                <x-ui.td align="right" class="space-x-1 whitespace-nowrap" data-tour="comm.actions">
                     @if ($open)
                         <x-ui.button variant="ghost" type="button" wire:click="show('uphold:{{ $e->id }}')">Manter comissão</x-ui.button>
                         <x-ui.button variant="ghost" type="button" wire:click="show('cancel:{{ $e->id }}')">Cancelar comissão</x-ui.button>

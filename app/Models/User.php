@@ -36,6 +36,7 @@ class User extends Authenticatable implements FilamentUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'tours_seen' => 'array',
         ];
     }
 
@@ -54,6 +55,19 @@ class User extends Authenticatable implements FilamentUser
             && $this->is_active
             && ! $this->isSchoolScoped()
             && $this->hasAnyRole(self::ADMIN_PANEL_ROLES);
+    }
+
+    /** Guided tour of a page (route name) already seen: then it no longer opens by itself. */
+    public function hasSeenTour(string $page): bool
+    {
+        return in_array($page, $this->tours_seen ?? [], true);
+    }
+
+    public function markTourSeen(string $page): void
+    {
+        if (! $this->hasSeenTour($page)) {
+            $this->forceFill(['tours_seen' => [...($this->tours_seen ?? []), $page]])->save();
+        }
     }
 
     /**

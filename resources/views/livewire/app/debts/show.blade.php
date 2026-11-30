@@ -14,7 +14,7 @@
     <a href="{{ url()->previous() !== url()->current() ? url()->previous() : route('app.debts.index') }}" class="text-sm text-muted hover:text-foreground">← Voltar</a>
 
     {{-- Summary --}}
-    <x-ui.card>
+    <x-ui.card data-tour="debt.summary">
         <dl class="grid gap-4 sm:grid-cols-4">
             <div><dt class="text-sm text-muted">Aluno</dt><dd class="font-medium">{{ $debt->student?->name }}</dd></div>
             <div><dt class="text-sm text-muted">Escola</dt><dd class="font-medium">{{ $debt->school?->name }}</dd></div>
@@ -37,16 +37,16 @@
 
     {{-- Case actions --}}
     <div class="flex flex-wrap gap-2">
-        <x-ui.button type="button" wire:click="open('log')">Registrar ação</x-ui.button>
+        <x-ui.button type="button" data-tour="debt.action.log" wire:click="open('log')">Registrar ação</x-ui.button>
         @if ($nextStatuses)
-            <x-ui.button variant="secondary" type="button" wire:click="open('status')">Avançar status</x-ui.button>
+            <x-ui.button variant="secondary" type="button" data-tour="debt.action.status" wire:click="open('status')">Avançar status</x-ui.button>
         @endif
-        <x-ui.button variant="secondary" type="button" wire:click="open('hold')">Retenções</x-ui.button>
+        <x-ui.button variant="secondary" type="button" data-tour="debt.action.hold" wire:click="open('hold')">Retenções</x-ui.button>
         @if ($canAssign)
-            <x-ui.button variant="secondary" type="button" wire:click="open('assign')">Atribuir cobrador</x-ui.button>
+            <x-ui.button variant="secondary" type="button" data-tour="debt.action.assign" wire:click="open('assign')">Atribuir cobrador</x-ui.button>
         @endif
-        <x-ui.button variant="secondary" type="button" wire:click="open('task')">Nova tarefa</x-ui.button>
-        <x-ui.button variant="secondary" type="button" wire:click="open('report')">Informar pagamento externo</x-ui.button>
+        <x-ui.button variant="secondary" type="button" data-tour="debt.action.task" wire:click="open('task')">Nova tarefa</x-ui.button>
+        <x-ui.button variant="secondary" type="button" data-tour="debt.action.report" wire:click="open('report')">Informar pagamento externo</x-ui.button>
     </div>
 
     @if ($flash)
@@ -150,9 +150,9 @@
 
     {{-- Tabs --}}
     <div>
-        <nav class="mb-4 flex gap-1 overflow-x-auto border-b border-border" aria-label="Seções do caso">
+        <nav class="mb-4 flex gap-1 overflow-x-auto border-b border-border" aria-label="Seções do caso" data-tour="debt.tabs">
             @foreach ($tabs as $key => $label)
-                <button type="button" wire:click="$set('tab', '{{ $key }}')" @class([
+                <button type="button" data-tour="debt.tab.{{ $key }}" wire:click="$set('tab', '{{ $key }}')" @class([
                     '-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm',
                     'border-primary font-medium text-foreground' => $tab === $key,
                     'border-transparent text-muted hover:text-foreground' => $tab !== $key,
@@ -160,6 +160,7 @@
             @endforeach
         </nav>
 
+        <div data-tour="debt.tab-content">
         @switch($tab)
             @case('historico')
                 <x-ui.table :empty="$actions->isEmpty() ? 'Nenhuma ação registrada.' : null">
@@ -248,5 +249,6 @@
                 </div>
                 @break
         @endswitch
+        </div>
     </div>
 </div>

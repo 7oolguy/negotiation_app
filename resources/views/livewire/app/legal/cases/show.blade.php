@@ -8,7 +8,7 @@
 <div class="space-y-8">
     <a href="{{ route('app.legal.cases.index') }}" class="text-sm text-muted hover:text-foreground">← Casos judiciais</a>
 
-    <x-ui.card>
+    <x-ui.card data-tour="case.summary">
         <dl class="grid gap-4 sm:grid-cols-4">
             <div><dt class="text-sm text-muted">Responsável</dt>
                 <dd class="font-medium"><a class="hover:underline" href="{{ route('app.debts.show', ['debt' => $case->debt_id, 'aba' => 'judicial']) }}">{{ $case->debt?->guardian?->name ?? 'Dívida #'.$case->debt_id }}</a></dd></div>
@@ -30,7 +30,7 @@
         </dl>
     </x-ui.card>
 
-    <div class="flex flex-wrap gap-2">
+    <div class="flex flex-wrap gap-2" data-tour="case.stage-actions">
         @include('livewire.app.legal.partials.stage-buttons')
     </div>
 
@@ -46,9 +46,9 @@
 
     <x-ui.section title="Prazos, audiências e despesas" description="Prazos e audiências ficam pendentes até serem concluídos; despesas e movimentações são registros de fatos.">
         <div class="flex flex-wrap items-end gap-3">
-            <div class="w-full sm:w-56"><x-ui.select name="typeFilter" label="Tipo" :options="JudicialCaseEvent::TYPES" placeholder="Todos" wire:model.live="typeFilter" /></div>
+            <div class="w-full sm:w-56" data-tour="case.events-filter"><x-ui.select name="typeFilter" label="Tipo" :options="JudicialCaseEvent::TYPES" placeholder="Todos" wire:model.live="typeFilter" /></div>
             @if ($canAddEvents && $form !== 'event')
-                <x-ui.button type="button" wire:click="show('event')">Lançar evento</x-ui.button>
+                <x-ui.button type="button" data-tour="case.add-event" wire:click="show('event')">Lançar evento</x-ui.button>
             @endif
         </div>
 
@@ -70,7 +70,7 @@
             </x-ui.card>
         @endif
 
-        <x-ui.table :empty="$events->isEmpty() ? 'Nenhum evento lançado.' : null">
+        <x-ui.table data-tour="case.events" :empty="$events->isEmpty() ? 'Nenhum evento lançado.' : null">
             <x-slot:head><tr><x-ui.th>Data</x-ui.th><x-ui.th>Tipo</x-ui.th><x-ui.th>Descrição</x-ui.th><x-ui.th align="right">Valor</x-ui.th><x-ui.th>Situação</x-ui.th><x-ui.th></x-ui.th></tr></x-slot:head>
             @foreach ($events as $event)
                 @php $pending = $event->completed_at === null; @endphp

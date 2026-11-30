@@ -2,7 +2,7 @@
 
 <div class="space-y-6">
     <div class="flex flex-wrap items-end justify-between gap-3">
-        <div class="flex flex-wrap gap-3">
+        <div class="flex flex-wrap gap-3" data-tour="stmt.filters">
             @if (count($this->schoolOptions()) > 1)
                 <div class="w-full sm:w-64">
                     <x-ui.select name="schoolId" label="Escola" :options="$this->schoolOptions()" wire:model.live="schoolId" />
@@ -13,7 +13,7 @@
             </div>
         </div>
         @if ($statement)
-            <div class="flex gap-2">
+            <div class="flex gap-2" data-tour="stmt.exports">
                 <x-ui.button variant="secondary" :href="route('school-statements.csv', ['school' => $schoolId, 'month' => $exportMonth])">Exportar CSV</x-ui.button>
                 <x-ui.button variant="secondary" :href="route('school-statements.pdf', ['school' => $schoolId, 'month' => $exportMonth])">Exportar PDF</x-ui.button>
             </div>
@@ -23,7 +23,7 @@
     @if (! $statement)
         <x-ui.alert tone="warning">Selecione uma escola e uma competência válidas.</x-ui.alert>
     @else
-        <x-ui.section title="Resumo do mês" description="Cobrado e negociado não são dinheiro recebido; só o recebido é confirmado.">
+        <x-ui.section data-tour="stmt.summary" title="Resumo do mês" description="Cobrado e negociado não são dinheiro recebido; só o recebido é confirmado.">
             <div class="grid gap-4 sm:grid-cols-3">
                 <x-ui.stat label="Cobrado (Pix/boleto emitidos)" :value="Money::brl($statement['charged_cents'])" />
                 <x-ui.stat label="Negociado (acordos do mês)" :value="Money::brl($statement['negotiated_cents'])" />
@@ -34,7 +34,7 @@
             <p class="text-sm text-muted">Todo valor recebido é creditado em contas da própria escola: na conta recebedora vinculada à plataforma ou diretamente.</p>
         </x-ui.section>
 
-        <x-ui.section title="Recebimentos confirmados">
+        <x-ui.section data-tour="stmt.receipts" title="Recebimentos confirmados">
             <x-ui.table :empty="$statement['receipts']->isEmpty() ? 'Nenhum recebimento confirmado neste mês.' : null">
                 <x-slot:head>
                     <tr><x-ui.th>Data</x-ui.th><x-ui.th>Aluno</x-ui.th><x-ui.th>Referência</x-ui.th><x-ui.th>Recebido por</x-ui.th><x-ui.th>Tipo</x-ui.th><x-ui.th align="right">Valor</x-ui.th></tr>

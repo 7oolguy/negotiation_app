@@ -5,11 +5,11 @@
 
 <div class="space-y-4">
     <div class="flex flex-wrap items-end gap-3">
-        <div class="w-full sm:w-72"><x-ui.input name="search" label="Buscar" placeholder="Responsável ou nº do processo" wire:model.live.debounce.400ms="search" /></div>
-        <div class="w-full sm:w-56"><x-ui.select name="stage" label="Etapa" :options="JudicialCase::STAGES" placeholder="Todas" wire:model.live="stage" /></div>
+        <div class="w-full sm:w-72" data-tour="cases.search"><x-ui.input name="search" label="Buscar" placeholder="Responsável ou nº do processo" wire:model.live.debounce.400ms="search" /></div>
+        <div class="w-full sm:w-56" data-tour="cases.stage"><x-ui.select name="stage" label="Etapa" :options="JudicialCase::STAGES" placeholder="Todas" wire:model.live="stage" /></div>
     </div>
 
-    <x-ui.table :empty="$cases->isEmpty() ? 'Nenhum caso judicial.' : null">
+    <x-ui.table data-tour="cases.table" :empty="$cases->isEmpty() ? 'Nenhum caso judicial.' : null">
         <x-slot:head><tr><x-ui.th>Aberto</x-ui.th><x-ui.th>Responsável</x-ui.th><x-ui.th>Escola</x-ui.th><x-ui.th>Etapa</x-ui.th><x-ui.th>Processo</x-ui.th><x-ui.th>Vara</x-ui.th></tr></x-slot:head>
         @foreach ($cases as $case)
             <tr wire:key="case-{{ $case->id }}" class="hover:bg-accent">

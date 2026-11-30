@@ -6,15 +6,15 @@
 
 <div class="space-y-4">
     <div class="flex flex-wrap items-end gap-3">
-        <div class="w-full sm:w-72">
+        <div class="w-full sm:w-72" data-tour="pdebts.search">
             <x-ui.input name="search" label="Buscar" placeholder="Aluno, responsável ou referência" wire:model.live.debounce.300ms="search" />
         </div>
-        <div class="w-full sm:w-56">
+        <div class="w-full sm:w-56" data-tour="pdebts.status">
             <x-ui.select name="status" label="Situação" :options="Debt::STATUSES" placeholder="Todas" wire:model.live="status" />
         </div>
     </div>
 
-    <x-ui.table :empty="$debts->isEmpty() ? 'Nenhuma dívida encontrada.' : null">
+    <x-ui.table data-tour="pdebts.table" :empty="$debts->isEmpty() ? 'Nenhuma dívida encontrada.' : null">
         <x-slot:head>
             <tr><x-ui.th>Aluno</x-ui.th><x-ui.th>Responsável</x-ui.th><x-ui.th>Referência</x-ui.th><x-ui.th>Situação</x-ui.th>
                 <x-ui.th align="right">Valor original</x-ui.th><x-ui.th align="right">Recebido</x-ui.th></tr>

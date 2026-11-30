@@ -7,7 +7,7 @@
 @endphp
 
 <div class="space-y-10">
-    <x-ui.section title="Prazos a vencer" description="Prazos e audiências pendentes e respostas de notificações que vencem nos próximos {{ $window }} dias. Vencidos aparecem em vermelho.">
+    <x-ui.section data-tour="legal.deadlines" title="Prazos a vencer" description="Prazos e audiências pendentes e respostas de notificações que vencem nos próximos {{ $window }} dias. Vencidos aparecem em vermelho.">
         <x-ui.table :empty="$d['case_deadlines']->isEmpty() && $d['notice_deadlines']->isEmpty() ? 'Nenhum prazo nos próximos '.$window.' dias.' : null">
             <x-slot:head><tr><x-ui.th>Vencimento</x-ui.th><x-ui.th>Tipo</x-ui.th><x-ui.th>Descrição</x-ui.th><x-ui.th>Caso</x-ui.th></tr></x-slot:head>
             @foreach ($d['case_deadlines'] as $e)
@@ -29,7 +29,7 @@
         </x-ui.table>
     </x-ui.section>
 
-    <x-ui.section title="Aguardando decisão" description="Pedidos de negativação e análises judiciais pendentes de aprovação por um gestor (diferente de quem solicitou).">
+    <x-ui.section data-tour="legal.reviews" title="Aguardando decisão" description="Pedidos de negativação e análises judiciais pendentes de aprovação por um gestor (diferente de quem solicitou).">
         <x-ui.table :empty="$d['serasa_reviews']->isEmpty() && $d['judicial_reviews']->isEmpty() ? 'Nada aguardando decisão.' : null">
             <x-slot:head><tr><x-ui.th>Desde</x-ui.th><x-ui.th>Tipo</x-ui.th><x-ui.th>Caso</x-ui.th><x-ui.th>Solicitante</x-ui.th></tr></x-slot:head>
             @foreach ($d['serasa_reviews'] as $s)
@@ -49,7 +49,7 @@
         </x-ui.table>
     </x-ui.section>
 
-    <x-ui.section title="Aprovados, aguardando execução" description="Negativações aprovadas ainda não incluídas e ajuizamentos aprovados ainda não protocolados.">
+    <x-ui.section data-tour="legal.approved" title="Aprovados, aguardando execução" description="Negativações aprovadas ainda não incluídas e ajuizamentos aprovados ainda não protocolados.">
         <x-ui.table :empty="$d['approved_serasa']->isEmpty() && $d['approved_filings']->isEmpty() ? 'Nada pendente de execução.' : null">
             <x-slot:head><tr><x-ui.th>Aprovado em</x-ui.th><x-ui.th>Próximo passo</x-ui.th><x-ui.th>Caso</x-ui.th></tr></x-slot:head>
             @foreach ($d['approved_serasa'] as $s)

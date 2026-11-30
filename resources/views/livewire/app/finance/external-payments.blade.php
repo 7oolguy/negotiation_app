@@ -10,10 +10,10 @@
     @endif
 
     <div class="flex flex-wrap items-end gap-3">
-        <div class="w-full sm:w-56"><x-ui.select name="status" label="Status" :options="ExternalPayments::STATUSES" placeholder="Todos" wire:model.live="status" /></div>
+        <div class="w-full sm:w-56" data-tour="ext.status-filter"><x-ui.select name="status" label="Status" :options="ExternalPayments::STATUSES" placeholder="Todos" wire:model.live="status" /></div>
     </div>
 
-    <x-ui.table :empty="$reports->isEmpty() ? 'Nenhum pagamento direto encontrado.' : null">
+    <x-ui.table data-tour="ext.table" :empty="$reports->isEmpty() ? 'Nenhum pagamento direto encontrado.' : null">
         <x-slot:head>
             <tr><x-ui.th>Informado em</x-ui.th><x-ui.th>Escola</x-ui.th><x-ui.th>Dívida</x-ui.th><x-ui.th align="right">Valor informado</x-ui.th><x-ui.th>Pago em</x-ui.th><x-ui.th>Forma</x-ui.th><x-ui.th>Status</x-ui.th><x-ui.th align="right">Valor verificado</x-ui.th><x-ui.th></x-ui.th></tr>
         </x-slot:head>
@@ -34,11 +34,13 @@
                 <x-ui.td align="right">{{ Money::brl($r->verified_amount_cents) }}</x-ui.td>
                 <x-ui.td align="right" class="space-x-1 whitespace-nowrap">
                     @if (filled($r->evidence_path))
-                        <a class="text-sm text-muted hover:text-foreground" href="{{ route('external-payments.evidence', $r) }}" target="_blank">Comprovante</a>
+                        <a data-tour="ext.evidence" class="text-sm text-muted hover:text-foreground" href="{{ route('external-payments.evidence', $r) }}" target="_blank">Comprovante</a>
                     @endif
                     @if ($r->status === ExternalPaymentReport::STATUS_PENDING)
+                        <span data-tour="ext.verify" class="inline-flex gap-1">
                         <x-ui.button variant="ghost" type="button" wire:click="show('verify:{{ $r->id }}')">Verificar</x-ui.button>
                         <x-ui.button variant="ghost" type="button" wire:click="show('reject:{{ $r->id }}')">Reprovar</x-ui.button>
+                        </span>
                     @endif
                 </x-ui.td>
             </tr>

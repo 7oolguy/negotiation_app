@@ -17,7 +17,7 @@
         <x-ui.alert tone="success">{{ session('status') }}</x-ui.alert>
     @endif
 
-    <x-ui.card>
+    <x-ui.card data-tour="pdebt.summary">
         <dl class="grid gap-4 sm:grid-cols-4">
             <div><dt class="text-sm text-muted">Responsável financeiro</dt><dd class="font-medium">{{ $debt->guardian?->name }}</dd></div>
             <div><dt class="text-sm text-muted">Escola</dt><dd class="font-medium">{{ $debt->school?->name }}</dd></div>
@@ -35,7 +35,7 @@
         </dl>
     </x-ui.card>
 
-    <x-ui.section title="Pagamento recebido pela escola" description="Use quando o responsável pagou diretamente à escola. O escritório confere antes de dar baixa.">
+    <x-ui.section data-tour="pdebt.report" title="Pagamento recebido pela escola" description="Use quando o responsável pagou diretamente à escola. O escritório confere antes de dar baixa.">
         @foreach ($pendingReports as $report)
             <x-ui.alert>Informado em {{ $report->created_at->format('d/m/Y') }}: {{ Money::brl($report->reported_amount_cents) }} pago em {{ $report->paid_on->format('d/m/Y') }}, aguardando conferência.</x-ui.alert>
         @endforeach
@@ -63,7 +63,7 @@
         @endif
     </x-ui.section>
 
-    <x-ui.section title="Acordos">
+    <x-ui.section data-tour="pdebt.agreements" title="Acordos">
         <x-ui.table :empty="$debt->agreements->isEmpty() ? 'Nenhuma negociação registrada.' : null">
             <x-slot:head>
                 <tr><x-ui.th>Data</x-ui.th><x-ui.th>Tipo</x-ui.th><x-ui.th>Situação</x-ui.th><x-ui.th align="right">Valor negociado</x-ui.th>
@@ -82,7 +82,7 @@
         </x-ui.table>
     </x-ui.section>
 
-    <x-ui.section title="Pagamentos confirmados">
+    <x-ui.section data-tour="pdebt.payments" title="Pagamentos confirmados">
         <x-ui.table :empty="$debt->paymentAllocations->isEmpty() ? 'Nenhum pagamento confirmado.' : null">
             <x-slot:head>
                 <tr><x-ui.th>Data</x-ui.th><x-ui.th>Recebido por</x-ui.th><x-ui.th>Tipo</x-ui.th><x-ui.th align="right">Valor</x-ui.th></tr>
@@ -99,7 +99,7 @@
     </x-ui.section>
 
     {{-- publicCollectionActions excludes internal notes at the query level. --}}
-    <x-ui.section title="Histórico de cobrança" description="Somente eventos compartilhados com a escola.">
+    <x-ui.section data-tour="pdebt.history" title="Histórico de cobrança" description="Somente eventos compartilhados com a escola.">
         <x-ui.table :empty="$debt->publicCollectionActions->isEmpty() ? 'Nenhum contato registrado.' : null">
             <x-slot:head>
                 <tr><x-ui.th>Data</x-ui.th><x-ui.th>Canal</x-ui.th><x-ui.th>Resultado</x-ui.th><x-ui.th>Observação</x-ui.th></tr>

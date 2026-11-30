@@ -11,6 +11,7 @@ use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\SchoolStatementCsvController;
 use App\Http\Controllers\SchoolStatementPdfController;
 use App\Http\Controllers\StaffHomeController;
+use App\Http\Controllers\TourSeenController;
 use App\Livewire\App\CollectorDesk;
 use App\Livewire\App\Debts\Index as StaffDebts;
 use App\Livewire\App\Debts\Show as StaffDebt;
@@ -69,6 +70,9 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/legal/notices/{notice}/document', [LegalDocumentController::class, 'notice'])
         ->name('legal.notice-document');
+
+    // Guided tour: marks a page's tour as seen (stops the auto-open on the next visit).
+    Route::post('/tour/visto', TourSeenController::class)->middleware('throttle:60,1')->name('tour.seen');
 });
 
 // PSP notifications: no session/CSRF (excluded in bootstrap/app.php), signature checked by the adapter.

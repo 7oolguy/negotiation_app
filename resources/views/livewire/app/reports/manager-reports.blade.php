@@ -7,7 +7,7 @@
 @endphp
 
 <div class="space-y-10">
-    <div class="flex flex-wrap items-end gap-3">
+    <div class="flex flex-wrap items-end gap-3" data-tour="reports.filters">
         <div class="w-full sm:w-44"><x-ui.input name="from" type="date" label="De" wire:model.live="from" /></div>
         <div class="w-full sm:w-44"><x-ui.input name="to" type="date" label="Até" wire:model.live="to" /></div>
         <div class="w-full sm:w-64"><x-ui.select name="schoolId" label="Escola" :options="$schools" placeholder="Todas" wire:model.live="schoolId" /></div>
@@ -18,7 +18,7 @@
     @else
         @php $aging = $r['aging']; @endphp
 
-        <x-ui.section title="Ações de cobrança por canal" description="Ações registradas no período. 'Contatos' são ações em que o responsável foi alcançado.">
+        <x-ui.section data-tour="reports.channels" title="Ações de cobrança por canal" description="Ações registradas no período. 'Contatos' são ações em que o responsável foi alcançado.">
             <x-ui.table :empty="empty($r['channels']) ? 'Nenhuma ação registrada no período.' : null">
                 <x-slot:head><tr><x-ui.th>Canal</x-ui.th><x-ui.th align="right">Ações</x-ui.th><x-ui.th align="right">Casos</x-ui.th><x-ui.th align="right">Contatos</x-ui.th><x-ui.th align="right">Taxa de contato</x-ui.th><x-ui.th align="right">Promessas</x-ui.th></tr></x-slot:head>
                 @foreach ($r['channels'] as $c)
@@ -34,7 +34,7 @@
             </x-ui.table>
         </x-ui.section>
 
-        <x-ui.section title="Recuperação por escola" description="Recuperado = dinheiro confirmado, líquido de estornos, independente da decisão de atribuição. A taxa usa o total histórico sobre o valor de face da carteira.">
+        <x-ui.section data-tour="reports.schools" title="Recuperação por escola" description="Recuperado = dinheiro confirmado, líquido de estornos, independente da decisão de atribuição. A taxa usa o total histórico sobre o valor de face da carteira.">
             <x-ui.table :empty="empty($r['schools']) ? 'Nenhuma dívida cadastrada.' : null">
                 <x-slot:head><tr><x-ui.th>Escola</x-ui.th><x-ui.th align="right">Dívidas</x-ui.th><x-ui.th align="right">Carteira</x-ui.th><x-ui.th align="right">Recuperado no período</x-ui.th><x-ui.th align="right">Recuperado total</x-ui.th><x-ui.th align="right">Taxa de recuperação</x-ui.th></tr></x-slot:head>
                 @foreach ($r['schools'] as $s)
@@ -50,7 +50,7 @@
             </x-ui.table>
         </x-ui.section>
 
-        <x-ui.section title="Produtividade por cobrador" description="Valores recuperados contam para o cobrador com atribuição ativa no momento do lançamento (visão operacional, não comissão).">
+        <x-ui.section data-tour="reports.collectors" title="Produtividade por cobrador" description="Valores recuperados contam para o cobrador com atribuição ativa no momento do lançamento (visão operacional, não comissão).">
             <x-ui.table :empty="empty($r['collectors']) ? 'Nenhuma atividade de cobradores no período.' : null">
                 <x-slot:head><tr><x-ui.th>Cobrador</x-ui.th><x-ui.th align="right">Casos ativos</x-ui.th><x-ui.th align="right">Ações</x-ui.th><x-ui.th align="right">Casos trabalhados</x-ui.th><x-ui.th align="right">Promessas</x-ui.th><x-ui.th align="right">Recuperado no período</x-ui.th></tr></x-slot:head>
                 @foreach ($r['collectors'] as $c)
@@ -66,7 +66,7 @@
             </x-ui.table>
         </x-ui.section>
 
-        <x-ui.section title="Aging do saldo em aberto" description="Saldo das parcelas originais em aberto, por dias de atraso na data de hoje. Dívidas quitadas ou baixadas não entram.">
+        <x-ui.section data-tour="reports.aging" title="Aging do saldo em aberto" description="Saldo das parcelas originais em aberto, por dias de atraso na data de hoje. Dívidas quitadas ou baixadas não entram.">
             <x-ui.table>
                 <x-slot:head><tr><x-ui.th>Faixa</x-ui.th><x-ui.th align="right">Parcelas</x-ui.th><x-ui.th align="right">Saldo</x-ui.th><x-ui.th align="right">% do total</x-ui.th></tr></x-slot:head>
                 @foreach ($aging['buckets'] as $b)

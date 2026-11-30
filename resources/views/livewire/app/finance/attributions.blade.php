@@ -11,10 +11,10 @@
     @endif
 
     <div class="flex flex-wrap items-end gap-3">
-        <div class="w-full sm:w-56"><x-ui.select name="status" label="Status" :options="AttributionDecision::STATUSES" placeholder="Todos" wire:model.live="status" /></div>
+        <div class="w-full sm:w-56" data-tour="attr.status-filter"><x-ui.select name="status" label="Status" :options="AttributionDecision::STATUSES" placeholder="Todos" wire:model.live="status" /></div>
     </div>
 
-    <x-ui.table :empty="$decisions->isEmpty() ? 'Nenhuma atribuição encontrada.' : null">
+    <x-ui.table data-tour="attr.table" :empty="$decisions->isEmpty() ? 'Nenhuma atribuição encontrada.' : null">
         <x-slot:head>
             <tr><x-ui.th>Pago em</x-ui.th><x-ui.th>Escola</x-ui.th><x-ui.th>Dívida</x-ui.th><x-ui.th>Origem</x-ui.th><x-ui.th align="right">Valor líquido</x-ui.th><x-ui.th>Status</x-ui.th><x-ui.th align="right">Base da comissão</x-ui.th><x-ui.th>Decidido por</x-ui.th><x-ui.th></x-ui.th></tr>
         </x-slot:head>
@@ -36,8 +36,10 @@
                 <x-ui.td>{{ $d->decider?->name ?? '—' }}</x-ui.td>
                 <x-ui.td align="right" class="space-x-1 whitespace-nowrap">
                     @if ($d->status === AttributionDecision::STATUS_PENDING)
+                        <span data-tour="attr.decide" class="inline-flex gap-1">
                         <x-ui.button variant="ghost" type="button" wire:click="show('attribute:{{ $d->id }}')">Atribuir</x-ui.button>
                         <x-ui.button variant="ghost" type="button" wire:click="show('reject:{{ $d->id }}')">Não atribuir</x-ui.button>
+                        </span>
                     @endif
                 </x-ui.td>
             </tr>

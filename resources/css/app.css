@@ -37,3 +37,26 @@
     html { background: var(--bt-background); color: var(--bt-text); }
     h1, h2, h3 { font-family: var(--bt-font-heading); }
 }
+
+/* Guided tour balloon (driver.js, resources/js/tour.js) in the design tokens. */
+.driver-popover.avenca-tour {
+    background: var(--bt-background);
+    color: var(--bt-text);
+    font-family: var(--bt-font-body);
+    border: 1px solid var(--bt-border);
+    border-radius: var(--bt-radius-lg);
+    max-width: 22rem;
+}
+.avenca-tour .driver-popover-title { font-family: var(--bt-font-heading); font-size: 1rem; font-weight: 600; }
+.avenca-tour .driver-popover-description { color: var(--bt-text-muted); font-size: 0.875rem; line-height: 1.4; }
+.avenca-tour .driver-popover-progress-text { color: var(--bt-text-muted); }
+.avenca-tour .driver-popover-footer button {
+    text-shadow: none;
+    border: 1px solid var(--bt-border);
+    border-radius: var(--bt-radius);
+    background: var(--bt-background);
+    color: var(--bt-text);
+    padding: 0.35rem 0.75rem;
+    font-size: 0.8125rem;
+}
+.avenca-tour .driver-popover-footer .driver-popover-next-btn { background: var(--bt-primary); color: var(--bt-on-primary); border-color: var(--bt-primary); }
