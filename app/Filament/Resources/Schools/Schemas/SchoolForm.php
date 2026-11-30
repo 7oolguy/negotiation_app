@@ -20,17 +20,17 @@ class SchoolForm
                     ->preload()
                     ->required(),
                 TextInput::make('name')
-                    ->placeholder('School Name')
+                    ->placeholder('Nome da escola')
                     ->required(),
                 TextInput::make('legal_name')
-                    ->placeholder('Legal Name')
+                    ->placeholder('Razão social')
                     ->required(),
                 TextInput::make('cnpj')
                     ->mask('99.999.999/9999-99')
                     ->placeholder('00.000.000/0000-00')
                     ->required(),
                 TextInput::make('email')
-                    ->placeholder('Email address')
+                    ->placeholder('E-mail')
                     ->email()
                     ->required(),
                 TextInput::make('phone')
@@ -39,30 +39,32 @@ class SchoolForm
                     ->placeholder('(00) 00000-0000')
                     ->required(),
                 TextInput::make('address')
-                    ->placeholder('Address Name - 123, Complement')
+                    ->placeholder('Rua Exemplo, 123, complemento')
                     ->required(),
                 TextInput::make('city')
-                    ->placeholder('City Name')
+                    ->placeholder('Cidade')
                     ->required(),
                 TextInput::make('state')
-                    ->placeholder('State Name')
+                    ->placeholder('UF')
                     ->required(),
                 TextInput::make('zip_code')
                     ->placeholder('00000-000')
                     ->mask('99999-999')
                     ->required(),
                 TextInput::make('country')
-                    ->placeholder('Country Name')
+                    ->placeholder('País')
                     ->required()
                     ->default('Brasil'),
                 TextInput::make('website')
                     ->placeholder('www.example.com')
                     ->url(),
-                TextInput::make('status')
+                // Matches the DB enum (active|inactive); free text would fail on save.
+                Select::make('status')
+                    ->options(['active' => 'Ativa', 'inactive' => 'Inativa'])
                     ->required()
                     ->default('active'),
-                Section::make('Files')
-                    ->description('Upload visual identity of your school, it will be used for customization of the dashboard.')
+                Section::make('Arquivos')
+                    ->description('Identidade visual da escola (logo e favicon).')
                     ->columnSpanFull()
                     ->columns(2)
                     ->components([

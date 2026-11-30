@@ -17,7 +17,7 @@ class SchoolInfolist
                 TextEntry::make('cnpj')
                     ->placeholder('-'),
                 TextEntry::make('email')
-                    ->label('Email address')
+                    ->label('E-mail')
                     ->placeholder('-'),
                 TextEntry::make('phone')
                     ->placeholder('-'),
@@ -36,7 +36,9 @@ class SchoolInfolist
                     ->placeholder('-'),
                 TextEntry::make('favicon')
                     ->placeholder('-'),
-                TextEntry::make('status'),
+                TextEntry::make('status')
+                    ->badge()
+                    ->formatStateUsing(fn (string $state): string => $state === 'active' ? 'Ativa' : 'Inativa'),
                 TextEntry::make('created_at')
                     ->dateTime()
                     ->placeholder('-'),

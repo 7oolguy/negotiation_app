@@ -18,14 +18,14 @@ class DebtForm
     {
         return $schema
             ->components([
-                Section::make('Case Details')
-                    ->description('Link this overdue receivable to its school, student, financial guardian, and enrollment contract.')
+                Section::make('Dados do caso')
+                    ->description('Vincule este débito à escola, ao aluno, ao responsável financeiro e ao contrato de matrícula.')
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
                         Select::make('school_id')
                             ->relationship('school', 'name')
-                            ->placeholder('Select a school')
+                            ->placeholder('Selecione a escola')
                             ->searchable()
                             ->preload()
                             ->live()
@@ -44,7 +44,7 @@ class DebtForm
                                     fn (Builder $q, int $schoolId): Builder => $q->where('school_id', $schoolId),
                                 ),
                             )
-                            ->placeholder('Select a student')
+                            ->placeholder('Selecione o aluno')
                             ->searchable()
                             ->preload()
                             ->live()
@@ -58,7 +58,7 @@ class DebtForm
                                     fn (Builder $q, int $schoolId): Builder => $q->where('school_id', $schoolId),
                                 ),
                             )
-                            ->placeholder('Select the responsible guardian')
+                            ->placeholder('Selecione o responsável financeiro')
                             ->searchable()
                             ->preload()
                             ->required(),
@@ -76,84 +76,84 @@ class DebtForm
                                         fn (Builder $q, int $studentId): Builder => $q->where('student_id', $studentId),
                                     ),
                             )
-                            ->placeholder('Optional enrollment contract')
+                            ->placeholder('Contrato de matrícula (opcional)')
                             ->searchable()
                             ->preload(),
                         TextInput::make('external_reference')
-                            ->label('External reference')
-                            ->placeholder('e.g. ERP-2026-9912')
-                            ->helperText('School ERP / billing ID used to prevent duplicate imports.'),
+                            ->label('Referência externa')
+                            ->placeholder('ex.: ERP-2026-9912')
+                            ->helperText('ID no ERP/financeiro da escola, usado para evitar importação duplicada.'),
                         Select::make('status')
                             ->options([
-                                'imported' => 'Imported',
-                                'pending_verification' => 'Pending Verification',
-                                'ready_for_collection' => 'Ready for Collection',
-                                'active_collection' => 'Active Collection',
-                                'negotiating' => 'Negotiating',
-                                'agreed' => 'Agreed',
-                                'settled' => 'Settled',
-                                'written_off' => 'Written Off',
+                                'imported' => 'Importada',
+                                'pending_verification' => 'Aguardando verificação',
+                                'ready_for_collection' => 'Pronta para cobrança',
+                                'active_collection' => 'Em cobrança ativa',
+                                'negotiating' => 'Em negociação',
+                                'agreed' => 'Com acordo',
+                                'settled' => 'Quitada',
+                                'written_off' => 'Baixada',
                             ])
                             ->default('imported')
                             ->required(),
                     ]),
-                Section::make('Amounts (Centavos)')
-                    ->description('All monetary amounts are stored in integer minor units (100 = R$ 1,00) to avoid rounding errors.')
+                Section::make('Valores (em centavos)')
+                    ->description('Valores em centavos (100 = R$ 1,00), sem casas decimais, para evitar erros de arredondamento.')
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
                         TextInput::make('principal_cents')
                             ->label('Principal (centavos)')
-                            ->placeholder('e.g. 150000 for R$ 1.500,00')
+                            ->placeholder('ex.: 150000 para R$ 1.500,00')
                             ->numeric()
                             ->minValue(0)
                             ->default(0)
                             ->required(),
                         TextInput::make('interest_cents')
-                            ->label('Interest (centavos)')
+                            ->label('Juros (centavos)')
                             ->placeholder('0')
                             ->numeric()
                             ->minValue(0)
                             ->default(0)
                             ->required(),
                         TextInput::make('fine_cents')
-                            ->label('Fine (centavos)')
+                            ->label('Multa (centavos)')
                             ->placeholder('0')
                             ->numeric()
                             ->minValue(0)
                             ->default(0)
                             ->required(),
                         TextInput::make('correction_cents')
-                            ->label('Monetary correction (centavos)')
+                            ->label('Correção monetária (centavos)')
                             ->placeholder('0')
                             ->numeric()
                             ->minValue(0)
                             ->default(0)
                             ->required(),
                     ]),
-                Section::make('Operational Holds')
-                    ->description('Hold flags pause collection or invoicing without changing the debt lifecycle status.')
+                Section::make('Retenções operacionais')
+                    ->description('Retenções pausam a cobrança ou o faturamento sem mudar o status da dívida.')
                     ->columnSpanFull()
                     ->columns(3)
                     ->schema([
                         Toggle::make('is_disputed')
-                            ->label('Disputed')
-                            ->helperText('Pauses collection while dispute is reviewed.')
+                            ->label('Contestada')
+                            ->helperText('Pausa a cobrança enquanto a contestação é analisada.')
                             ->default(false),
                         Toggle::make('is_suspended')
-                            ->label('Suspended')
-                            ->helperText('Temporarily paused by school or legal.')
+                            ->label('Suspensa')
+                            ->helperText('Pausada temporariamente pela escola ou pelo jurídico.')
                             ->default(false),
                         Toggle::make('under_payment_verification')
-                            ->label('Under Payment Verification')
-                            ->helperText('Awaiting confirmation of a direct/external payment.')
+                            ->label('Pagamento em verificação')
+                            ->helperText('Aguardando confirmação de um pagamento feito direto à escola.')
                             ->default(false),
                     ]),
-                Section::make('Notes')
+                Section::make('Observações')
                     ->columnSpanFull()
                     ->schema([
                         Textarea::make('notes')
-                            ->placeholder('Context about this receivable, origin, or school instructions...')
+                            ->placeholder('Contexto do débito, origem ou instruções da escola...')
                             ->rows(3),
                     ]),
             ]);

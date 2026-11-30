@@ -24,7 +24,16 @@ class CommercialContractResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::DocumentText;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Resources';
+    protected static string|UnitEnum|null $navigationGroup = 'Comercial';
+
+    protected static ?int $navigationSort = 1;
+
+    protected static ?string $modelLabel = 'Contrato comercial';
+
+    protected static ?string $pluralModelLabel = 'Contratos comerciais';
+
+    // Keep pt-BR casing (Filament would title-case it).
+    protected static bool $hasTitleCaseModelLabel = false;
 
     public static function form(Schema $schema): Schema
     {

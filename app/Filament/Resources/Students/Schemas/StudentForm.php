@@ -17,20 +17,20 @@ class StudentForm
     {
         return $schema
             ->components([
-                Section::make('Student Information')
-                    ->description('School enrollment details and academic status.')
+                Section::make('Dados do aluno')
+                    ->description('Dados de matrícula e situação acadêmica.')
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
                         Select::make('school_id')
                             ->relationship('school', 'name')
-                            ->placeholder('Select a school')
+                            ->placeholder('Selecione a escola')
                             ->searchable()
                             ->preload()
                             ->live()
                             ->required(),
                         TextInput::make('name')
-                            ->placeholder('Student full name')
+                            ->placeholder('Nome completo do aluno')
                             ->required()
                             ->maxLength(255),
                         TextInput::make('cpf')
@@ -39,9 +39,9 @@ class StudentForm
                             ->mask('999.999.999-99')
                             ->dehydrateStateUsing(fn (?string $state): ?string => $state ? preg_replace('/\D/', '', $state) : null),
                         TextInput::make('enrollment_code')
-                            ->label('Enrollment code (RA)')
+                            ->label('Matrícula (RA)')
                             ->placeholder('e.g. 2026-00412')
-                            ->helperText('Unique student ID / RA within the selected school.')
+                            ->helperText('RA único do aluno na escola selecionada.')
                             ->unique(
                                 table: 'students',
                                 column: 'enrollment_code',
@@ -54,15 +54,15 @@ class StudentForm
                             ->placeholder('e.g. 5º Ano EF / 2ª Série EM'),
                         Select::make('status')
                             ->options([
-                                'active' => 'Active',
-                                'inactive' => 'Inactive',
-                                'graduated' => 'Graduated',
+                                'active' => 'Ativo',
+                                'inactive' => 'Inativo',
+                                'graduated' => 'Formado',
                             ])
                             ->default('active')
                             ->required(),
                     ]),
-                Section::make('Guardians')
-                    ->description('Link one or more financial/pedagogical guardians for this student.')
+                Section::make('Responsáveis')
+                    ->description('Vincule um ou mais responsáveis financeiros/pedagógicos a este aluno.')
                     ->columnSpanFull()
                     ->schema([
                         Select::make('guardians')
@@ -74,7 +74,7 @@ class StudentForm
                                     fn (Builder $q, int $schoolId): Builder => $q->where('school_id', $schoolId),
                                 ),
                             )
-                            ->placeholder('Select one or more guardians')
+                            ->placeholder('Selecione um ou mais responsáveis')
                             ->multiple()
                             ->preload()
                             ->searchable(),

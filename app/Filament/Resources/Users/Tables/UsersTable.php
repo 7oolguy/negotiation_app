@@ -19,7 +19,7 @@ class UsersTable
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('email')
-                    ->label('Email address')
+                    ->label('E-mail')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('roles.name')

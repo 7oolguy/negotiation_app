@@ -26,7 +26,7 @@ class GuardiansTable
                 TextColumn::make('document_type')
                     ->searchable(),
                 TextColumn::make('email')
-                    ->label('Email address')
+                    ->label('E-mail')
                     ->searchable(),
                 TextColumn::make('phone')
                     ->searchable(),

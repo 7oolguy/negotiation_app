@@ -25,7 +25,7 @@ class SchoolsTable
                 TextColumn::make('cnpj')
                     ->searchable(),
                 TextColumn::make('email')
-                    ->label('Email address')
+                    ->label('E-mail')
                     ->searchable(),
                 TextColumn::make('phone')
                     ->searchable(),
@@ -46,7 +46,9 @@ class SchoolsTable
                 TextColumn::make('favicon')
                     ->searchable(),
                 TextColumn::make('status')
-                    ->searchable(),
+                    ->badge()
+                    ->formatStateUsing(fn (string $state): string => $state === 'active' ? 'Ativa' : 'Inativa')
+                    ->color(fn (string $state): string => $state === 'active' ? 'success' : 'gray'),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()

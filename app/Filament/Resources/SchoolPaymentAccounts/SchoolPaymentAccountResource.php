@@ -33,11 +33,16 @@ class SchoolPaymentAccountResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::BuildingLibrary;
 
-    protected static ?string $modelLabel = 'Conta Recebedora';
+    protected static string|UnitEnum|null $navigationGroup = 'Comercial';
 
-    protected static ?string $pluralModelLabel = 'Contas Recebedoras';
+    protected static ?int $navigationSort = 2;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Financeiro';
+    protected static ?string $modelLabel = 'Conta recebedora';
+
+    protected static ?string $pluralModelLabel = 'Contas recebedoras';
+
+    // Keep pt-BR casing (Filament would title-case it).
+    protected static bool $hasTitleCaseModelLabel = false;
 
     public static function form(Schema $schema): Schema
     {

@@ -19,26 +19,26 @@ class GuardianForm
     {
         return $schema
             ->components([
-                Section::make('Identification')
-                    ->description('Select the school, enter the guardian\'s CPF/CNPJ, and link their students.')
+                Section::make('Identificação')
+                    ->description('Selecione a escola, informe o CPF/CNPJ do responsável e vincule os alunos.')
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
                         Select::make('school_id')
                             ->relationship('school', 'name')
-                            ->placeholder('Select a school')
+                            ->placeholder('Selecione a escola')
                             ->searchable()
                             ->preload()
                             ->live()
                             ->required(),
                         TextInput::make('name')
-                            ->placeholder('Full legal name')
+                            ->placeholder('Nome completo')
                             ->required()
                             ->maxLength(255),
                         Select::make('document_type')
                             ->options([
-                                'cpf' => 'CPF (Individual)',
-                                'cnpj' => 'CNPJ (Company)',
+                                'cpf' => 'CPF (pessoa física)',
+                                'cnpj' => 'CNPJ (pessoa jurídica)',
                             ])
                             ->default('cpf')
                             ->live()
@@ -104,20 +104,20 @@ class GuardianForm
                                     fn (Builder $q, int $schoolId): Builder => $q->where('school_id', $schoolId),
                                 ),
                             )
-                            ->placeholder('Select one or more students')
-                            ->helperText('One guardian can be responsible for multiple students in the same school.')
+                            ->placeholder('Selecione um ou mais alunos')
+                            ->helperText('Um responsável pode responder por vários alunos da mesma escola.')
                             ->multiple()
                             ->preload()
                             ->searchable()
                             ->columnSpanFull(),
                     ]),
-                Section::make('Contact & Address')
-                    ->description('Channels used for respectful collection outreach and payment links.')
+                Section::make('Contato e endereço')
+                    ->description('Canais usados no contato de cobrança e no envio de links de pagamento.')
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
                         TextInput::make('email')
-                            ->label('Email address')
+                            ->label('E-mail')
                             ->placeholder('guardian@example.com')
                             ->email(),
                         TextInput::make('phone')
@@ -135,7 +135,7 @@ class GuardianForm
                             ->placeholder('00000-000')
                             ->dehydrateStateUsing(fn (?string $state): ?string => $state ? preg_replace('/\D/', '', $state) : null),
                         TextInput::make('address')
-                            ->placeholder('Street, number, complement')
+                            ->placeholder('Rua, número, complemento')
                             ->columnSpanFull(),
                         TextInput::make('city')
                             ->placeholder('São Paulo'),
@@ -144,7 +144,7 @@ class GuardianForm
                             ->placeholder('SP')
                             ->maxLength(2),
                         Textarea::make('notes')
-                            ->placeholder('Internal notes about preferred contact hours or guardian context...')
+                            ->placeholder('Notas internas: melhores horários de contato, contexto do responsável...')
                             ->rows(3)
                             ->columnSpanFull(),
                     ]),

@@ -13,41 +13,41 @@ class LegalEntityForm
         return $schema
             ->components([
                 TextInput::make('legal_name')
-                ->placeholder('Legal Name Ltd.')
+                    ->placeholder('Razão social Ltda.')
                     ->required(),
                 TextInput::make('trade_name')
-                    ->placeholder('Corporation X'),
+                    ->placeholder('Nome fantasia'),
                 TextInput::make('cnpj')
                     ->label('CNPJ')
                     ->mask('99.999.999/9999-99')
                     ->placeholder('00.000.000/0000-00')
                     ->required(),
                 TextInput::make('email')
-                    ->label('Email address')
+                    ->label('E-mail')
                     ->placeholder('exemple@email.com')
                     ->email()
                     ->required(),
                 TextInput::make('phone')
                     ->tel()
                     ->mask('(99) 99999-9999')
-                    ->placeholder('(XX) XXXXX-XXXX')
+                    ->placeholder('(00) 00000-0000')
                     ->required(),
                 TextInput::make('address')
-                    ->placeholder('Street example - 123, neighborhood, city')
+                    ->placeholder('Rua Exemplo, 123, bairro, cidade')
                     ->required(),
                 TextInput::make('city')
-                    ->placeholder('City Blue')
+                    ->placeholder('São Paulo')
                     ->required(),
                 TextInput::make('state')
-                    ->placeholder('Blue State')
+                    ->placeholder('SP')
                     ->required(),
                 TextInput::make('zip_code')
                     ->mask('99999-999')
                     ->placeholder('00000-000')
                     ->required(),
                 TextInput::make('country')
-                    ->placeholder('Brazil')
-                    ->default('Brazil')
+                    ->placeholder('Brasil')
+                    ->default('Brasil')
                     ->required(),
                 Toggle::make('is_active')
                     ->default(true),

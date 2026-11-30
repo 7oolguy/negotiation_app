@@ -25,23 +25,23 @@ class ListDebts extends ListRecords
     {
         return [
             Action::make('importDebts')
-                ->label('Import Debts (CSV)')
+                ->label('Importar dívidas (CSV)')
                 ->modalDescription('Expected columns: guardian_name, guardian_document, student_name, external_reference, principal_cents, due_date (optional: enrollment_code, interest_cents, fine_cents, correction_cents, guardian_email, guardian_phone).')
                 ->schema([
                     Select::make('school_id')
-                        ->label('School')
+                        ->label('Escola')
                         ->options(fn () => School::query()->orderBy('name')->pluck('name', 'id'))
                         ->searchable()
                         ->required(),
                     FileUpload::make('file')
-                        ->label('CSV File')
+                        ->label('Arquivo CSV')
                         ->disk('private')
                         ->directory('imports/debts')
                         ->acceptedFileTypes(['text/csv', 'text/plain', 'application/vnd.ms-excel'])
                         ->live()
                         ->required(),
                     Placeholder::make('preview')
-                        ->label('Preview')
+                        ->label('Pré-visualização')
                         ->content(function (Get $get): HtmlString|string {
                             $file = $get('file');
                             $uploaded = is_array($file) ? reset($file) : $file;
@@ -83,7 +83,7 @@ class ListDebts extends ListRecords
                     );
 
                     Notification::make()
-                        ->title('Debt import finished')
+                        ->title('Importação de dívidas concluída')
                         ->body("Imported: {$job->imported_rows} | Skipped duplicates: {$job->skipped_rows} | Failed: {$job->failed_rows}")
                         ->color($job->failed_rows > 0 ? 'warning' : 'success')
                         ->send();

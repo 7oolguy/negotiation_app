@@ -3,16 +3,21 @@
 namespace App\Providers\Filament;
 
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
+use Filament\Forms\Components\Field;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Infolists\Components\Entry;
+use Filament\Navigation\NavigationItem;
 use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\Column;
+use Filament\Tables\Filters\BaseFilter;
 use Filament\Widgets\AccountWidget;
-use Filament\Widgets\FilamentInfoWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -22,6 +27,15 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
 {
+    public function boot(): void
+    {
+        // Labels Filament derives from column names ("Legal name", "Zip code"...)
+        // go through __(), so lang/pt_BR.json renders them in Portuguese.
+        foreach ([Field::class, Column::class, Entry::class, BaseFilter::class] as $component) {
+            $component::configureUsing(fn ($c) => $c->translateLabel());
+        }
+    }
+
     public function panel(Panel $panel): Panel
     {
         return $panel
@@ -29,6 +43,8 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            // Brand follows APP_NAME so a rename touches one setting.
+            ->brandName(fn (): string => config('app.name'))
             ->font('Inter')
             ->colors([
                 'primary' => Color::Neutral,
@@ -47,7 +63,14 @@ class AdminPanelProvider extends PanelProvider
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([
                 AccountWidget::class,
-                FilamentInfoWidget::class,
+            ])
+            ->navigationGroups(['Instituições', 'Recebíveis', 'Comercial', 'Acesso'])
+            // The admin is only the back-office; daily work happens in the web app.
+            ->navigationItems([
+                NavigationItem::make('Ir para o app')
+                    ->url(fn (): string => route('app.dashboard'))
+                    ->icon(Heroicon::ArrowTopRightOnSquare)
+                    ->sort(-1),
             ])
             ->middleware([
                 EncryptCookies::class,
@@ -64,7 +87,7 @@ class AdminPanelProvider extends PanelProvider
                 Authenticate::class,
             ])
             ->plugins([
-                FilamentShieldPlugin::make(),
+                FilamentShieldPlugin::make()->navigationGroup('Acesso')->navigationSort(2),
             ]);
     }
 }

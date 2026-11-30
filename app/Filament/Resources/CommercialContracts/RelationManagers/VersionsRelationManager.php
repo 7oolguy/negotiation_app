@@ -5,16 +5,8 @@ namespace App\Filament\Resources\CommercialContracts\RelationManagers;
 use App\Models\CommercialContract;
 use App\Models\ContractVersion;
 use App\Services\ContractVersioningService;
-use Filament\Actions\AssociateAction;
-use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\DissociateAction;
-use Filament\Actions\DissociateBulkAction;
-use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
-use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\KeyValue;
@@ -39,16 +31,16 @@ class VersionsRelationManager extends RelationManager
                 DatePicker::make('effective_to'),
                 Select::make('rate_type')
                     ->options([
-                        'percentage' => 'Percentage',
-                        'fixed' => 'Fixed',
-                        'tiered' => 'Tiered',
+                        'percentage' => 'Percentual',
+                        'fixed' => 'Fixa',
+                        'tiered' => 'Escalonada',
                     ]),
                 TextInput::make('rate_bps')
-                    ->label('Rate (basis points, 100 = 1%)')
+                    ->label('Taxa (pontos-base, 100 = 1%)')
                     ->numeric()
                     ->minValue(0),
                 TextInput::make('fixed_fee_cents')
-                    ->label('Fixed fee (centavos)')
+                    ->label('Valor fixo (centavos)')
                     ->numeric()
                     ->minValue(0),
                 TextInput::make('attribution_window_days')
@@ -56,10 +48,10 @@ class VersionsRelationManager extends RelationManager
                     ->minValue(0),
                 Select::make('psp_fee_treatment')
                     ->options([
-                        'deduct_from_school' => 'Deduct from School',
-                        'deduct_from_commission' => 'Deduct from Commission',
-                        'absorb_by_system' => 'Absorb by System',
-                        'split' => 'Split',
+                        'deduct_from_school' => 'Descontar da escola',
+                        'deduct_from_commission' => 'Descontar da comissão',
+                        'absorb_by_system' => 'Absorvido pelo sistema',
+                        'split' => 'Dividido',
                     ]),
                 TextInput::make('billing_closing_day')
                     ->numeric()
@@ -68,9 +60,9 @@ class VersionsRelationManager extends RelationManager
                 CheckboxList::make('eligible_components')
                     ->options([
                         'principal' => 'Principal',
-                        'interest' => 'Interest',
-                        'fine' => 'Fine',
-                        'correction' => 'Monetary Correction',
+                        'interest' => 'Juros',
+                        'fine' => 'Multa',
+                        'correction' => 'Correção monetária',
                     ])
                     ->columns(2)
                     ->columnSpanFull(),
@@ -90,14 +82,14 @@ class VersionsRelationManager extends RelationManager
             ->defaultSort('version_number', 'desc')
             ->columns([
                 TextColumn::make('version_number')
-                    ->label('Version')
+                    ->label('Versão')
                     ->prefix('v')
                     ->sortable(),
                 TextColumn::make('rate_type')
                     ->badge()
                     ->placeholder('-'),
                 TextColumn::make('rate_bps')
-                    ->label('Rate (bps)')
+                    ->label('Taxa (bps)')
                     ->placeholder('-'),
                 TextColumn::make('effective_from')
                     ->date()
@@ -114,7 +106,7 @@ class VersionsRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
-                    ->label('New Version')
+                    ->label('Nova versão')
                     ->using(function (array $data, RelationManager $livewire): ContractVersion {
                         /** @var CommercialContract $contract */
                         $contract = $livewire->getOwnerRecord();
@@ -123,7 +115,7 @@ class VersionsRelationManager extends RelationManager
                     }),
             ])
             ->recordActions([
-                ViewAction::make()
+                ViewAction::make(),
             ]);
     }
 }

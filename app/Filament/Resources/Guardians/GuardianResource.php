@@ -23,7 +23,16 @@ class GuardianResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUsers;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Resources';
+    protected static string|UnitEnum|null $navigationGroup = 'Recebíveis';
+
+    protected static ?int $navigationSort = 2;
+
+    protected static ?string $modelLabel = 'Responsável';
+
+    protected static ?string $pluralModelLabel = 'Responsáveis';
+
+    // Keep pt-BR casing (Filament would title-case it).
+    protected static bool $hasTitleCaseModelLabel = false;
 
     public static function form(Schema $schema): Schema
     {

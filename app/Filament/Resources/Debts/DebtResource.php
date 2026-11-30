@@ -25,11 +25,16 @@ class DebtResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::CreditCard;
 
+    protected static string|UnitEnum|null $navigationGroup = 'Recebíveis';
+
+    protected static ?int $navigationSort = 3;
+
     protected static ?string $modelLabel = 'Dívida';
 
     protected static ?string $pluralModelLabel = 'Dívidas';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Cobrança';
+    // Keep pt-BR casing (Filament would title-case it).
+    protected static bool $hasTitleCaseModelLabel = false;
 
     public static function form(Schema $schema): Schema
     {

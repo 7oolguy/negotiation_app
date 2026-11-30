@@ -23,11 +23,16 @@ class LegalEntityResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::BuildingOffice2;
 
-    protected static ?string $pluralModelLabel = 'Legal Entities';
+    protected static string|UnitEnum|null $navigationGroup = 'Instituições';
 
-    protected static ?string $modelLabel = 'Legal Entity';
+    protected static ?int $navigationSort = 1;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Resources';
+    protected static ?string $modelLabel = 'Mantenedora';
+
+    protected static ?string $pluralModelLabel = 'Mantenedoras';
+
+    // Keep pt-BR casing (Filament would title-case it).
+    protected static bool $hasTitleCaseModelLabel = false;
 
     public static function form(Schema $schema): Schema
     {

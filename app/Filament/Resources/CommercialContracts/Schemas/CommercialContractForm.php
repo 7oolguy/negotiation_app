@@ -5,8 +5,8 @@ namespace App\Filament\Resources\CommercialContracts\Schemas;
 use App\Models\School;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -19,8 +19,8 @@ class CommercialContractForm
     {
         return $schema
             ->components([
-                Section::make('Entity Selection')
-                    ->description('Select the Entity that this contract will be effective on. Select no School if applicable to all.')
+                Section::make('Mantenedora e escola')
+                    ->description('Escolha a mantenedora do contrato. Deixe a escola vazia para valer para todas.')
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
@@ -29,7 +29,7 @@ class CommercialContractForm
                             ->searchable()
                             ->preload()
                             ->live()
-                            ->afterStateUpdated(function (? int $state, Get $get, Set $set): void {
+                            ->afterStateUpdated(function (?int $state, Get $get, Set $set): void {
                                 $schoolId = $get('school_id');
 
                                 if ($schoolId && $state && ! School::whereKey($schoolId)->where('legal_entity_id', $state)->exists()) {
@@ -59,11 +59,11 @@ class CommercialContractForm
                 Select::make('status')
                     ->required()
                     ->options([
-                        'draft' => 'Draft',
-                        'active' => 'Active',
-                        'terminated' => 'Terminated',
-                        'expired' => 'Expired',
-                        'revoked' => 'Revoked',
+                        'draft' => 'Rascunho',
+                        'active' => 'Ativo',
+                        'terminated' => 'Encerrado',
+                        'expired' => 'Expirado',
+                        'revoked' => 'Revogado',
                     ])
                     ->default('draft'),
                 DatePicker::make('effective_from'),
