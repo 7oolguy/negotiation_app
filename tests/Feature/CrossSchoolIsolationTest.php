@@ -65,7 +65,7 @@ class CrossSchoolIsolationTest extends TestCase
 
         $this->actingAs($userA);
 
-        // School users never enter /admin (they use the /escola portal), even for their own school.
+        // School users never enter /admin (they use the /portal web app), even for their own school.
         $this->get(ViewSchool::getUrl(['record' => $schoolA]))->assertForbidden();
         $this->get(ViewSchool::getUrl(['record' => $schoolB]))->assertForbidden();
         $this->get(EditSchool::getUrl(['record' => $schoolB]))->assertForbidden();

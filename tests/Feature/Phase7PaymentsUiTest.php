@@ -2,16 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Resources\Debts\Pages\ViewDebt;
-use App\Filament\Resources\Debts\RelationManagers\PaymentAllocationsRelationManager;
-use App\Filament\Resources\Debts\RelationManagers\PaymentChargesRelationManager;
-use App\Filament\Resources\ExternalPaymentReports\Pages\ListExternalPaymentReports;
 use App\Filament\Resources\SchoolPaymentAccounts\Pages\ListSchoolPaymentAccounts;
+use App\Livewire\App\Debts\Tabs\Charges;
 use App\Models\Debt;
-use App\Models\ExternalPaymentReport;
 use App\Models\Guardian;
 use App\Models\PaymentCharge;
-use App\Models\PaymentTransaction;
 use App\Models\School;
 use App\Models\SchoolPaymentAccount;
 use App\Models\Student;
@@ -166,62 +161,29 @@ class Phase7PaymentsUiTest extends TestCase
         $this->assertSame($finance->id, $this->account->verified_by);
     }
 
-    public function test_operator_issues_charge_from_debt_view_and_school_sees_it_read_only(): void
+    public function test_operator_issues_charge_from_the_case_page_and_school_cannot(): void
     {
         $this->actingAs($this->user('collector'));
 
-        Livewire::test(PaymentChargesRelationManager::class, ['ownerRecord' => $this->debt, 'pageClass' => ViewDebt::class])
-            ->callAction(TestAction::make('issueCharge')->table(), data: [
-                'school_payment_account_id' => $this->account->id,
-                'method' => PaymentCharge::METHOD_PIX,
-                'amount_cents' => 100000,
-                'due_date' => today()->addDays(2)->toDateString(),
-            ])
-            ->assertNotified('Cobrança emitida');
+        Livewire::test(Charges::class, ['debt' => $this->debt])
+            ->call('startIssue')
+            ->set('accountId', (string) $this->account->id)->set('method', PaymentCharge::METHOD_PIX)
+            ->set('amount', '1.000,00')->set('dueDate', today()->addDays(2)->toDateString())
+            ->call('issue')
+            ->assertHasNoErrors()->assertSee('Copiar link do pagador');
 
         $charge = PaymentCharge::sole();
         $this->assertSame(100000, $charge->amount_cents);
 
+        // School users: no charges tab (staff only) and no payer link or issue control on the portal.
         $this->actingAs($this->user('school_viewer', $this->school));
-
-        Livewire::test(PaymentChargesRelationManager::class, ['ownerRecord' => $this->debt, 'pageClass' => ViewDebt::class])
-            ->assertCanSeeTableRecords([$charge])
-            ->assertActionHidden(TestAction::make('issueCharge')->table())
-            ->assertActionHidden(TestAction::make('payerLink')->table($charge));
-
-        Livewire::test(PaymentAllocationsRelationManager::class, ['ownerRecord' => $this->debt, 'pageClass' => ViewDebt::class])
-            ->assertOk();
+        Livewire::test(Charges::class, ['debt' => $this->debt])->assertForbidden();
+        $this->withoutVite()->get(route('portal.debts.show', $this->debt))
+            ->assertOk()
+            ->assertDontSee($charge->public_token)
+            ->assertDontSee('Emitir cobrança');
     }
 
-    public function test_school_reports_external_payment_and_finance_verifies_it_in_the_queue(): void
-    {
-        $viewer = $this->user('school_viewer', $this->school);
-        $this->actingAs($viewer);
-
-        Livewire::test(ViewDebt::class, ['record' => $this->debt->getRouteKey()])
-            ->callAction('reportExternalPayment', data: [
-                'amount_cents' => 100000,
-                'paid_on' => today()->subDay()->toDateString(),
-                'payment_method' => 'pix',
-            ])
-            ->assertNotified('Pagamento externo informado');
-
-        $report = ExternalPaymentReport::sole();
-        $this->assertSame(ExternalPaymentReport::STATUS_PENDING, $report->status);
-        $this->assertSame(0, PaymentTransaction::count());
-        Livewire::test(ListExternalPaymentReports::class)->assertForbidden();
-
-        $this->actingAs($this->user('collector'));
-        Livewire::test(ListExternalPaymentReports::class)->assertForbidden();
-
-        $this->actingAs($this->user('finance'));
-        Livewire::test(ListExternalPaymentReports::class)
-            ->assertCanSeeTableRecords([$report])
-            ->callAction(TestAction::make('verify')->table($report), data: ['verified_amount_cents' => 100000, 'notes' => 'Crédito conferido no extrato.'])
-            ->assertNotified('Pagamento externo verificado');
-
-        $this->assertSame(ExternalPaymentReport::STATUS_VERIFIED, $report->refresh()->status);
-        $this->assertSame(PaymentTransaction::SOURCE_EXTERNAL, PaymentTransaction::sole()->source);
-        $this->assertSame(Debt::STATUS_SETTLED, $this->debt->refresh()->status);
-    }
+    // School reports an external payment and finance verifies it in the queue: WebPortalTest
+    // (report stays pending, no money) and WebFinanceTest (finance-only queue, verify settles the debt).
 }

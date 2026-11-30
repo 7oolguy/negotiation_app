@@ -2,12 +2,14 @@
 
 namespace App\Filament\Resources\Debts\Tables;
 
+use App\Models\Debt;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
-use Filament\Actions\ViewAction;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TrashedFilter;
@@ -66,7 +68,11 @@ class DebtsTable
                 TrashedFilter::make(),
             ])
             ->recordActions([
-                ViewAction::make(),
+                // Operational work lives in the web app case page (/app/dividas/{id}).
+                Action::make('openCase')
+                    ->label('Abrir caso')
+                    ->icon(Heroicon::ArrowTopRightOnSquare)
+                    ->url(fn (Debt $record): string => route('app.debts.show', $record)),
                 EditAction::make(),
             ])
             ->toolbarActions([

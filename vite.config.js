@@ -8,10 +8,13 @@ export default defineConfig({
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.js'],
             refresh: true,
+            // Fonts from the design tokens (theme.css): Inter for UI, Manrope for headings.
             fonts: [
                 bunny('Instrument Sans', {
                     weights: [400, 500, 600],
                 }),
+                bunny('Inter', { weights: [400, 500, 600] }),
+                bunny('Manrope', { weights: [600, 700] }),
             ],
         }),
         tailwindcss(),

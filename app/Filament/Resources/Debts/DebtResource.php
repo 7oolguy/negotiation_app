@@ -5,18 +5,7 @@ namespace App\Filament\Resources\Debts;
 use App\Filament\Resources\Debts\Pages\CreateDebt;
 use App\Filament\Resources\Debts\Pages\EditDebt;
 use App\Filament\Resources\Debts\Pages\ListDebts;
-use App\Filament\Resources\Debts\Pages\ViewDebt;
-use App\Filament\Resources\Debts\RelationManagers\AgreementsRelationManager;
-use App\Filament\Resources\Debts\RelationManagers\AssignmentsRelationManager;
-use App\Filament\Resources\Debts\RelationManagers\CollectionActionsRelationManager;
-use App\Filament\Resources\Debts\RelationManagers\CollectionTasksRelationManager;
-use App\Filament\Resources\Debts\RelationManagers\ExtrajudicialNoticesRelationManager;
-use App\Filament\Resources\Debts\RelationManagers\JudicialCasesRelationManager;
-use App\Filament\Resources\Debts\RelationManagers\PaymentAllocationsRelationManager;
-use App\Filament\Resources\Debts\RelationManagers\PaymentChargesRelationManager;
-use App\Filament\Resources\Debts\RelationManagers\SerasaRecordsRelationManager;
 use App\Filament\Resources\Debts\Schemas\DebtForm;
-use App\Filament\Resources\Debts\Schemas\DebtInfolist;
 use App\Filament\Resources\Debts\Tables\DebtsTable;
 use App\Models\Debt;
 use App\Models\User;
@@ -47,29 +36,18 @@ class DebtResource extends Resource
         return DebtForm::configure($schema);
     }
 
-    public static function infolist(Schema $schema): Schema
-    {
-        return DebtInfolist::configure($schema);
-    }
-
     public static function table(Table $table): Table
     {
         return DebtsTable::configure($table);
     }
 
+    /**
+     * No relation managers: case work (contacts, agreements, charges, legal
+     * track...) happens on the web app case page, reached via "Abrir caso".
+     */
     public static function getRelations(): array
     {
-        return [
-            CollectionActionsRelationManager::class,
-            AgreementsRelationManager::class,
-            PaymentChargesRelationManager::class,
-            PaymentAllocationsRelationManager::class,
-            CollectionTasksRelationManager::class,
-            AssignmentsRelationManager::class,
-            SerasaRecordsRelationManager::class,
-            ExtrajudicialNoticesRelationManager::class,
-            JudicialCasesRelationManager::class,
-        ];
+        return [];
     }
 
     public static function getPages(): array
@@ -77,7 +55,6 @@ class DebtResource extends Resource
         return [
             'index' => ListDebts::route('/'),
             'create' => CreateDebt::route('/create'),
-            'view' => ViewDebt::route('/{record}'),
             'edit' => EditDebt::route('/{record}/edit'),
         ];
     }

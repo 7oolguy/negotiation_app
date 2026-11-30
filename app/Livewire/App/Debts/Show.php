@@ -1,0 +1,293 @@
+<?php
+
+namespace App\Livewire\App\Debts;
+
+use App\Livewire\App\Debts\Concerns\OperatesOnDebt;
+use App\Livewire\Portal\Debts\Show as PortalDebt;
+use App\Models\CollectionAction;
+use App\Models\CollectionTask;
+use App\Models\Debt;
+use App\Models\DebtAssignment;
+use App\Models\User;
+use App\Services\DebtLifecycleService;
+use App\Services\LegalEscalationService;
+use App\Services\PaymentReconciliationService;
+use App\Support\MoneyInput;
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Url;
+use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
+
+/**
+ * Debt case page for the operations team: summary, the case actions (log a
+ * contact, move status, holds, assign, schedule a task) and tabs. Agreements,
+ * charges and the legal tabs are child components. Every write goes through the services.
+ */
+#[Layout('components.layouts.app')]
+class Show extends Component
+{
+    use OperatesOnDebt, WithFileUploads;
+
+    public const TABS = ['historico' => 'Histórico', 'tarefas' => 'Tarefas', 'acordos' => 'Acordos', 'cobrancas' => 'Cobranças', 'pagamentos' => 'Pagamentos', 'atribuicoes' => 'Atribuições'];
+
+    /** Shown (and reachable) only for the legal team: legal records are privileged. */
+    public const LEGAL_TABS = ['serasa' => 'Serasa', 'notificacoes' => 'Notificações', 'judicial' => 'Judicial'];
+
+    public const HOLDS = [
+        DebtLifecycleService::HOLD_DISPUTED => 'Contestação',
+        DebtLifecycleService::HOLD_SUSPENDED => 'Suspensão',
+        DebtLifecycleService::HOLD_PAYMENT_VERIFICATION => 'Verificação de pagamento',
+    ];
+
+    #[Url(as: 'aba')]
+    public string $tab = 'historico';
+
+    /** Open action form: log | status | hold | assign | task | null. */
+    public ?string $panel = null;
+
+    // Log a contact
+    public string $channel = CollectionAction::CHANNEL_WHATSAPP;
+
+    public string $outcome = 'contacted';
+
+    public bool $isInternal = false;
+
+    public string $notes = '';
+
+    /** @var TemporaryUploadedFile|null */
+    public $evidence = null;
+
+    public bool $followup = false;
+
+    public string $followupTitle = '';
+
+    public string $followupDueAt = '';
+
+    // Status / hold
+    public string $targetStatus = '';
+
+    public string $statusReason = '';
+
+    public string $holdType = '';
+
+    public string $holdOperation = 'place';
+
+    public string $holdReason = '';
+
+    // Assignment
+    public string $collectorId = '';
+
+    public bool $activateIfReady = false;
+
+    public string $assignNotes = '';
+
+    // Task
+    public string $taskTitle = '';
+
+    public string $taskDueAt = '';
+
+    public string $taskPriority = 'normal';
+
+    public string $taskAssignee = '';
+
+    public string $taskDescription = '';
+
+    // External payment report (guardian says they paid the school directly)
+    public string $reportAmount = '';
+
+    public string $reportPaidOn = '';
+
+    public string $reportMethod = '';
+
+    /** @var TemporaryUploadedFile|null */
+    public $reportEvidence = null;
+
+    public function open(string $panel): void
+    {
+        $this->panel = in_array($panel, ['log', 'status', 'hold', 'assign', 'task', 'report'], true) ? $panel : null;
+        $this->flash = null;
+        $this->resetValidation();
+        $this->taskDueAt = now()->addDay()->format('Y-m-d\TH:i');
+        $this->taskAssignee = (string) ($this->debt->activeAssignment?->collector_id ?? auth()->id());
+        $this->reportPaidOn = today()->toDateString();
+    }
+
+    public function logAction(DebtLifecycleService $lifecycle): void
+    {
+        $this->validate([
+            'channel' => ['required', 'in:'.implode(',', array_keys(CollectionAction::CHANNELS))],
+            'outcome' => ['required', 'in:'.implode(',', array_keys(CollectionAction::OUTCOMES))],
+            'notes' => ['nullable', 'string', 'max:5000'],
+            'evidence' => ['nullable', 'file', 'max:10240'],
+            'followupTitle' => ['required_if:followup,true', 'nullable', 'string', 'max:255'],
+            'followupDueAt' => ['required_if:followup,true', 'nullable', 'date'],
+        ], [], ['followupTitle' => 'título da tarefa', 'followupDueAt' => 'prazo do retorno', 'evidence' => 'evidência']);
+
+        $this->attempt(function () use ($lifecycle): void {
+            $action = $lifecycle->logAction($this->debt, [
+                'channel' => $this->channel,
+                'outcome' => $this->outcome,
+                'is_internal' => $this->isInternal,
+                'notes' => $this->notes ?: null,
+                'evidence_path' => $this->evidence?->store('collection-evidence', 'private'),
+                'evidence_original_name' => $this->evidence?->getClientOriginalName(),
+            ], $this->user());
+
+            if ($this->followup) {
+                $lifecycle->scheduleTask(
+                    debt: $this->debt,
+                    assignee: $this->debt->activeAssignment?->collector ?? $this->user(),
+                    title: $this->followupTitle,
+                    dueAt: CarbonImmutable::parse($this->followupDueAt),
+                    sourceAction: $action,
+                );
+            }
+        }, 'Ação registrada.', ['panel', 'notes', 'isInternal', 'evidence', 'followup', 'followupTitle', 'followupDueAt']);
+    }
+
+    public function moveStatus(DebtLifecycleService $lifecycle): void
+    {
+        $this->validate(['targetStatus' => ['required', 'in:'.implode(',', $lifecycle->allowedNextStatuses($this->debt))]], [], ['targetStatus' => 'novo status']);
+
+        $this->attempt(fn () => $lifecycle->transition($this->debt, $this->targetStatus, $this->user(), $this->statusReason ?: null),
+            'Status atualizado.', ['panel', 'targetStatus', 'statusReason']);
+    }
+
+    public function hold(DebtLifecycleService $lifecycle): void
+    {
+        $this->validate([
+            'holdType' => ['required', 'in:'.implode(',', array_keys(self::HOLDS))],
+            'holdOperation' => ['required', 'in:place,release'],
+        ], [], ['holdType' => 'retenção']);
+
+        $this->attempt(fn () => $this->holdOperation === 'place'
+            ? $lifecycle->placeHold($this->debt, $this->holdType, $this->holdReason ?: null, $this->user())
+            : $lifecycle->releaseHold($this->debt, $this->holdType, $this->holdReason ?: null, $this->user()),
+            $this->holdOperation === 'place' ? 'Retenção ativada: cobrança pausada.' : 'Retenção liberada.',
+            ['panel', 'holdType', 'holdReason']);
+    }
+
+    public function assign(DebtLifecycleService $lifecycle): void
+    {
+        Gate::authorize('create', DebtAssignment::class);
+        $this->validate(['collectorId' => ['required', 'in:'.implode(',', array_keys($this->collectorOptions()))]], [], ['collectorId' => 'cobrador']);
+
+        $this->attempt(fn () => $lifecycle->assignCollector(
+            debt: $this->debt,
+            collector: User::findOrFail((int) $this->collectorId),
+            assignedBy: $this->user(),
+            notes: $this->assignNotes ?: null,
+            activateIfReady: $this->activateIfReady,
+        ), 'Cobrador atribuído.', ['panel', 'collectorId', 'assignNotes', 'activateIfReady']);
+    }
+
+    public function endAssignment(DebtLifecycleService $lifecycle): void
+    {
+        $assignment = $this->debt->activeAssignment;
+        abort_unless($assignment !== null, 404);
+        Gate::authorize('delete', $assignment);
+
+        $this->attempt(fn () => $lifecycle->endAssignment($this->debt, 'manual_end', $this->user()), 'Atribuição encerrada.');
+    }
+
+    /**
+     * Record that the guardian says they paid the school directly. It is only a
+     * report: finance verifies it before it counts as money (same rule as the portal).
+     */
+    public function reportPayment(PaymentReconciliationService $reconciliation): void
+    {
+        $this->validate([
+            'reportAmount' => ['required', 'string'],
+            'reportPaidOn' => ['required', 'date', 'before_or_equal:today'],
+            'reportMethod' => ['nullable', 'in:'.implode(',', array_keys(PortalDebt::METHODS))],
+            'reportEvidence' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:5120'],
+        ], [], ['reportAmount' => 'valor', 'reportPaidOn' => 'data do pagamento', 'reportMethod' => 'forma', 'reportEvidence' => 'comprovante']);
+
+        $cents = MoneyInput::toCents($this->reportAmount);
+        if (! $cents) {
+            $this->addError('reportAmount', 'Informe um valor válido, ex.: 1.250,00.');
+
+            return;
+        }
+
+        $path = $this->reportEvidence?->store('external-payment-evidence', 'private');
+
+        $ok = $this->attempt(fn () => $reconciliation->reportExternalPayment($this->debt, $cents, CarbonImmutable::parse($this->reportPaidOn), $this->user(), array_filter([
+            'payment_method' => $this->reportMethod ?: null,
+            'evidence_path' => $path,
+            'evidence_original_name' => $this->reportEvidence?->getClientOriginalName(),
+        ])), 'Pagamento informado. Aguardando conferência do financeiro.', ['panel', 'reportAmount', 'reportMethod', 'reportEvidence']);
+
+        // A refused report must not leave an orphan receipt on the private disk.
+        if (! $ok && $path) {
+            Storage::disk('private')->delete($path);
+        }
+    }
+
+    public function scheduleTask(DebtLifecycleService $lifecycle): void
+    {
+        $this->validate([
+            'taskTitle' => ['required', 'string', 'max:255'],
+            'taskDueAt' => ['required', 'date'],
+            'taskPriority' => ['required', 'in:'.implode(',', array_keys(CollectionTask::PRIORITIES))],
+            'taskAssignee' => ['required', 'in:'.implode(',', array_keys($this->staffOptions()))],
+        ], [], ['taskTitle' => 'título', 'taskDueAt' => 'prazo', 'taskAssignee' => 'responsável']);
+
+        $this->attempt(fn () => $lifecycle->scheduleTask(
+            debt: $this->debt,
+            assignee: User::findOrFail((int) $this->taskAssignee),
+            title: $this->taskTitle,
+            dueAt: CarbonImmutable::parse($this->taskDueAt),
+            description: $this->taskDescription ?: null,
+            priority: $this->taskPriority,
+        ), 'Tarefa agendada.', ['panel', 'taskTitle', 'taskDescription', 'taskPriority']);
+    }
+
+    public function completeTask(int $taskId, DebtLifecycleService $lifecycle): void
+    {
+        $task = $this->debt->collectionTasks()->pending()->whereKey($taskId)->firstOrFail();
+        Gate::authorize('update', $task); // collectors only complete their own tasks
+        $this->attempt(fn () => $lifecycle->completeTask($task, $this->user()), 'Tarefa concluída.');
+    }
+
+    /** @return array<int, string> active collectors */
+    public function collectorOptions(): array
+    {
+        return User::role('collector')->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all();
+    }
+
+    /** @return array<int, string> active operations users (task assignees) */
+    public function staffOptions(): array
+    {
+        return User::query()->where('is_active', true)
+            ->whereHas('roles', fn ($q) => $q->whereIn('name', ['super_admin', 'superadmin', 'manager', 'collector', 'legal', 'finance']))
+            ->orderBy('name')->pluck('name', 'id')->all();
+    }
+
+    public function render(): View
+    {
+        $this->debt->load(['school', 'student', 'guardian', 'activeAssignment.collector']);
+        $lifecycle = app(DebtLifecycleService::class);
+        $isLegal = LegalEscalationService::isLegalUser($this->user());
+        $tabs = $isLegal ? self::TABS + self::LEGAL_TABS : self::TABS;
+        // Normalize the property itself: the view reads $tab from it, and a legal tab
+        // typed in the URL by someone outside the legal team must fall back.
+        $tab = $this->tab = array_key_exists($this->tab, $tabs) ? $this->tab : 'historico';
+
+        return view('livewire.app.debts.show', [
+            'tab' => $tab,
+            'tabs' => $tabs,
+            'nextStatuses' => collect($lifecycle->allowedNextStatuses($this->debt))->mapWithKeys(fn (string $s): array => [$s => Debt::STATUSES[$s] ?? $s])->all(),
+            'canAssign' => Gate::allows('create', DebtAssignment::class),
+            'actions' => $tab === 'historico' ? $this->debt->collectionActions()->with('user')->latest('acted_at')->get() : collect(),
+            'tasks' => $tab === 'tarefas' ? $this->debt->collectionTasks()->with('assignee')->orderByRaw("status = 'pending' desc")->orderBy('due_at')->get() : collect(),
+            'assignments' => $tab === 'atribuicoes' ? $this->debt->assignments()->with(['collector', 'assignedBy'])->latest('assigned_at')->get() : collect(),
+            'allocations' => $tab === 'pagamentos' ? $this->debt->paymentAllocations()->with('transaction')->latest('id')->get() : collect(),
+        ])->title($this->debt->guardian?->name ?? "Dívida #{$this->debt->id}");
+    }
+}

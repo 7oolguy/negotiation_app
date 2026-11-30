@@ -39,25 +39,21 @@ class User extends Authenticatable implements FilamentUser
         ];
     }
 
+    /** Roles that use the Filament admin back-office (/admin). */
+    public const ADMIN_PANEL_ROLES = ['super_admin', 'superadmin', 'manager'];
+
     /**
-     * Panel gate, checked by Filament on every request: only active users
-     * with a role. School users only reach the portal (/escola) and only
-     * once a school is assigned; everyone else only reaches /admin.
+     * Panel gate, checked by Filament on every request. Filament is only the
+     * admin back-office (/admin): super admins and managers. Collectors, legal,
+     * finance and schools do all their work in the web app (/app, /portal).
      * Without this, Filament lets everyone in locally and nobody in production.
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        if (! $this->is_active || $this->roles()->doesntExist()) {
-            return false;
-        }
-
-        // Each audience has its own panel: schools use the read-only portal
-        // (/escola, only once a school is assigned); operations use /admin.
-        if ($panel->getId() === 'escola') {
-            return $this->isSchoolScoped() && $this->schools()->exists();
-        }
-
-        return ! $this->isSchoolScoped();
+        return $panel->getId() === 'admin'
+            && $this->is_active
+            && ! $this->isSchoolScoped()
+            && $this->hasAnyRole(self::ADMIN_PANEL_ROLES);
     }
 
     /**
