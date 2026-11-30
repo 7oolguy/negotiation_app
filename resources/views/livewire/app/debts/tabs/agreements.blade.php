@@ -45,7 +45,7 @@
             <tr wire:key="agreement-{{ $a->id }}">
                 <x-ui.td class="whitespace-nowrap">{{ $a->created_at->format('d/m/Y') }}</x-ui.td>
                 <x-ui.td>{{ Agreement::KINDS[$a->kind] ?? $a->kind }}</x-ui.td>
-                <x-ui.td>
+                <x-ui.td class="min-w-56">
                     <x-ui.badge :tone="match ($a->status) { Agreement::STATUS_SIGNED, Agreement::STATUS_COMPLETED => 'success', Agreement::STATUS_PENDING_APPROVAL => 'warning', Agreement::STATUS_BROKEN, Agreement::STATUS_REJECTED => 'danger', default => 'neutral' }">
                         {{ Agreement::STATUSES[$a->status] ?? $a->status }}
                     </x-ui.badge>
@@ -53,7 +53,7 @@
                 </x-ui.td>
                 <x-ui.td align="right">{{ Money::brl($a->negotiated_total_cents) }}
                     @if ($a->discount_cents > 0) <p class="text-xs text-muted">desconto {{ Money::brl($a->discount_cents) }}</p> @endif</x-ui.td>
-                <x-ui.td>{{ ($a->entry_amount_cents > 0 ? 'Entrada '.Money::brl($a->entry_amount_cents).' + ' : '').$a->installments_count.'x' }}
+                <x-ui.td class="whitespace-nowrap">{{ ($a->entry_amount_cents > 0 ? 'Entrada '.Money::brl($a->entry_amount_cents).' + ' : '').$a->installments_count.'x' }}
                     @if ($a->installments->isNotEmpty())
                         <button type="button" class="block text-xs text-muted underline" wire:click="$set('expanded', {{ $expanded === $a->id ? 'null' : $a->id }})">{{ $expanded === $a->id ? 'Ocultar parcelas' : 'Ver parcelas' }}</button>
                     @endif

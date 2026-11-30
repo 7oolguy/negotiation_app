@@ -10,6 +10,7 @@
     <title>{{ $title ? $title.' · ' : '' }}BomTrato</title>
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @stack('head')
 </head>
 <body class="min-h-screen bg-background font-sans text-foreground antialiased">
     {{ $slot }}

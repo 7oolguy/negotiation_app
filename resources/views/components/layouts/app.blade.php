@@ -19,7 +19,8 @@
                 <x-layouts.user-menu class="mt-auto" :account-url="route('app.account')" />
             </div>
         </aside>
-        <main class="flex-1 p-6 md:p-10">
+        {{-- min-w-0: lets wide tables scroll inside their own box instead of stretching the page. --}}
+        <main class="min-w-0 flex-1 p-6 md:p-10">
             @if ($title)
                 <h1 class="mb-6 text-2xl font-bold tracking-tight">{{ $title }}</h1>
             @endif

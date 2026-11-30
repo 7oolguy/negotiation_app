@@ -8,7 +8,8 @@ use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Role;
 
 /**
- * Local demo login for the school portal (/escola). Not part of
+ * Local demo login for the school portal (/portal). WebAppDemoSeeder also
+ * creates this user together with data for every area. Not part of
  * DatabaseSeeder; run explicitly: php artisan db:seed --class=SchoolPortalDemoSeeder
  * Credentials (local only): escola@bomtrato.test / password
  */

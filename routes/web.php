@@ -31,8 +31,15 @@ use App\Livewire\Portal\Invoices\Show as PortalInvoice;
 use App\Livewire\Portal\Statement as PortalStatement;
 use Illuminate\Support\Facades\Route;
 
+// No public landing page yet: send people to their own area (guests to the login).
 Route::get('/', function () {
-    return view('welcome');
+    $user = auth()->user();
+
+    return redirect()->route(match (true) {
+        $user === null => 'login',
+        $user->isSchoolScoped() => 'portal.dashboard',
+        default => 'app.dashboard',
+    });
 });
 
 Route::middleware('auth')->group(function (): void {

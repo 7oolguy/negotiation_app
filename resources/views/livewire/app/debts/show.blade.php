@@ -150,10 +150,10 @@
 
     {{-- Tabs --}}
     <div>
-        <nav class="mb-4 flex flex-wrap gap-1 border-b border-border" aria-label="Seções do caso">
+        <nav class="mb-4 flex gap-1 overflow-x-auto border-b border-border" aria-label="Seções do caso">
             @foreach ($tabs as $key => $label)
                 <button type="button" wire:click="$set('tab', '{{ $key }}')" @class([
-                    '-mb-px border-b-2 px-3 py-2 text-sm',
+                    '-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm',
                     'border-primary font-medium text-foreground' => $tab === $key,
                     'border-transparent text-muted hover:text-foreground' => $tab !== $key,
                 ])>{{ $label }}</button>
