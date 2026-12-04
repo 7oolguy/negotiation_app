@@ -28,10 +28,13 @@ class WebAppDemoSeederTest extends TestCase
         $this->assertSame(Agreement::STATUS_PENDING_APPROVAL, Agreement::sole()->status);
         $this->assertSame(1, Payment::where('status', Payment::STATUS_REPORTED)->count());
         $this->assertSame(2, Payment::where('status', Payment::STATUS_CONFIRMED)->count());
-        $this->assertSame(Debt::STATUS_SETTLED, Debt::where('external_reference', 'DEMO-004')->sole()->status);
+        $this->assertSame(Debt::SITUATION_SETTLED, Debt::where('external_reference', 'DEMO-004')->sole()->situation);
         $this->assertSame(SerasaRecord::STATUS_PENDING_REVIEW, SerasaRecord::sole()->status);
         $this->assertSame(JudicialCase::STAGE_FILING_APPROVED, JudicialCase::sole()->stage);
-        $this->assertTrue(Debt::where('external_reference', 'DEMO-006')->sole()->is_disputed);
+        $this->assertSame(['situation' => Debt::SITUATION_SUSPENDED, 'suspension_reason' => 'disputed'], Debt::where('external_reference', 'DEMO-006')->sole()->only('situation', 'suspension_reason'));
+        $this->assertSame(Debt::STAGE_VERIFICATION, Debt::where('external_reference', 'DEMO-011')->sole()->stage);
+        // Starting a legal step moved each case to its stage.
+        $this->assertSame([Debt::STAGE_EXTRAJUDICIAL, Debt::STAGE_JUDICIAL], [Debt::where('external_reference', 'DEMO-008')->sole()->stage, Debt::where('external_reference', 'DEMO-009')->sole()->stage]);
 
         $this->seed(WebAppDemoSeeder::class);
         $this->assertSame($before, $counts());
@@ -71,7 +74,6 @@ class WebAppDemoSeederTest extends TestCase
                 'student_id' => Student::create(['school_id' => $school->id, 'name' => "Aluno {$i}", 'enrollment_code' => "RA-P{$i}", 'status' => 'active'])->id,
                 'guardian_id' => Guardian::create(['school_id' => $school->id, 'name' => "Resp {$i}", 'document' => str_pad((string) $i, 11, '9', STR_PAD_LEFT), 'document_type' => 'cpf'])->id,
                 'principal_cents' => 1000,
-                'status' => Debt::STATUS_IMPORTED,
             ]);
         }
 

@@ -70,7 +70,7 @@ class WebLegalTest extends TestCase
             'student_id' => Student::create(['school_id' => $this->school->id, 'name' => "Aluno de {$guardian}", 'enrollment_code' => uniqid('RA-'), 'status' => 'active'])->id,
             'guardian_id' => Guardian::create(['school_id' => $this->school->id, 'name' => $guardian, 'document' => (string) random_int(10000000000, 99999999999), 'document_type' => 'cpf'])->id,
             'principal_cents' => 100000,
-            'status' => Debt::STATUS_ACTIVE_COLLECTION,
+            'stage' => Debt::STAGE_COLLECTION,
         ]);
     }
 

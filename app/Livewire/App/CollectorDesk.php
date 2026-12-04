@@ -26,11 +26,11 @@ class CollectorDesk extends Component
 {
     use WithPagination;
 
-    #[Url]
-    public string $status = '';
+    #[Url(as: 'etapa')]
+    public string $stage = '';
 
-    #[Url(as: 'retencao')]
-    public string $paused = '';
+    #[Url(as: 'situacao')]
+    public string $situation = '';
 
     #[Url(as: 'cobrador')]
     public string $collectorId = '';
@@ -69,12 +69,12 @@ class CollectorDesk extends Component
         $user = $this->user();
 
         $portfolio = Debt::query()
-            ->with(['school', 'student', 'guardian', 'activeAssignment.collector'])
+            ->with(['school', 'student', 'guardian', 'activeAssignment.collector', 'agreements'])
             ->withCount(['collectionTasks as pending_tasks_count' => fn (Builder $q) => $q->pending()])
             ->when($user->isCollectorOnly(), fn (Builder $q) => $q->assignedTo($user), fn (Builder $q) => $q->whereHas('activeAssignment'))
-            ->when(array_key_exists($this->status, Debt::STATUSES), fn (Builder $q) => $q->where('status', $this->status))
-            ->when($this->paused === '1', fn (Builder $q) => $q->where(fn (Builder $q) => $q->where('is_disputed', true)->orWhere('is_suspended', true)->orWhere('under_payment_verification', true)))
-            ->when($this->paused === '0', fn (Builder $q) => $q->where('is_disputed', false)->where('is_suspended', false)->where('under_payment_verification', false))
+            // Only known values reach the query (they come from the URL).
+            ->when(array_key_exists($this->stage, Debt::STAGES), fn (Builder $q) => $q->where('stage', $this->stage))
+            ->when(array_key_exists($this->situation, Debt::SITUATIONS), fn (Builder $q) => $q->where('situation', $this->situation))
             ->when(! $user->isCollectorOnly() && ctype_digit($this->collectorId), fn (Builder $q) => $q->whereHas('activeAssignment', fn (Builder $a) => $a->where('collector_id', (int) $this->collectorId)))
             ->latest()
             ->paginate(20);

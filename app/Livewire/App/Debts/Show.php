@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\DebtLifecycleService;
 use App\Services\LegalEscalationService;
 use App\Services\PaymentService;
+use App\Support\CaseTimeline;
 use App\Support\MoneyInput;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -24,30 +25,31 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 /**
- * Debt case page for the operations team: summary, the case actions (log a
- * contact, move status, holds, assign, schedule a task, record a payment) and
- * tabs. Agreements and the legal tabs are child components. Every write goes through the services.
+ * The case page for the operations team: where the case is on the line
+ * (stage bar), one "next step" for that place, the other actions in a menu,
+ * and one timeline of everything that happened. Agreements and the legal
+ * tabs are child components. Every write goes through the services.
  */
 #[Layout('components.layouts.app')]
 class Show extends Component
 {
     use OperatesOnDebt, WithFileUploads;
 
-    public const TABS = ['historico' => 'Histórico', 'tarefas' => 'Tarefas', 'acordos' => 'Acordos', 'pagamentos' => 'Pagamentos', 'atribuicoes' => 'Atribuições'];
+    public const TABS = ['historico' => 'Linha do tempo', 'tarefas' => 'Tarefas', 'acordos' => 'Acordos', 'pagamentos' => 'Pagamentos', 'responsavel' => 'Responsável'];
 
     /** Shown (and reachable) only for the legal team: legal records are privileged. */
     public const LEGAL_TABS = ['serasa' => 'Serasa', 'notificacoes' => 'Notificações', 'judicial' => 'Judicial'];
 
-    public const HOLDS = [
-        DebtLifecycleService::HOLD_DISPUTED => 'Contestação',
-        DebtLifecycleService::HOLD_SUSPENDED => 'Suspensão',
-        DebtLifecycleService::HOLD_PAYMENT_VERIFICATION => 'Verificação de pagamento',
-    ];
+    /** Legal tab that works each legal stage (the "next step" for the legal team). */
+    private const STAGE_TABS = [Debt::STAGE_SERASA => 'serasa', Debt::STAGE_EXTRAJUDICIAL => 'notificacoes', Debt::STAGE_JUDICIAL => 'judicial'];
+
+    /** Panels the page can open (one at a time). */
+    private const PANELS = ['log', 'verify', 'advance', 'suspend', 'resume', 'close', 'assign', 'task', 'report'];
 
     #[Url(as: 'aba')]
     public string $tab = 'historico';
 
-    /** Open action form: log | status | hold | assign | task | null. */
+    /** Open action form (one of PANELS) or null. */
     public ?string $panel = null;
 
     // Log a contact
@@ -68,21 +70,13 @@ class Show extends Component
 
     public string $followupDueAt = '';
 
-    // Status / hold
-    public string $targetStatus = '';
+    // Stage and situation: one reason field shared by verify/advance/suspend/resume/close
+    public string $reason = '';
 
-    public string $statusReason = '';
-
-    public string $holdType = '';
-
-    public string $holdOperation = 'place';
-
-    public string $holdReason = '';
+    public string $suspensionReason = 'disputed';
 
     // Assignment
     public string $collectorId = '';
-
-    public bool $activateIfReady = false;
 
     public string $assignNotes = '';
 
@@ -111,7 +105,7 @@ class Show extends Component
 
     public function open(string $panel): void
     {
-        $this->panel = in_array($panel, ['log', 'status', 'hold', 'assign', 'task', 'report'], true) ? $panel : null;
+        $this->panel = in_array($panel, self::PANELS, true) ? $panel : null;
         $this->flash = null;
         $this->resetValidation();
         $this->taskDueAt = now()->addDay()->format('Y-m-d\TH:i');
@@ -152,26 +146,36 @@ class Show extends Component
         }, 'Ação registrada.', ['panel', 'notes', 'isInternal', 'evidence', 'followup', 'followupTitle', 'followupDueAt']);
     }
 
-    public function moveStatus(DebtLifecycleService $lifecycle): void
+    public function verify(DebtLifecycleService $lifecycle): void
     {
-        $this->validate(['targetStatus' => ['required', 'in:'.implode(',', $lifecycle->allowedNextStatuses($this->debt))]], [], ['targetStatus' => 'novo status']);
-
-        $this->attempt(fn () => $lifecycle->transition($this->debt, $this->targetStatus, $this->user(), $this->statusReason ?: null),
-            'Status atualizado.', ['panel', 'targetStatus', 'statusReason']);
+        $this->attempt(fn () => $lifecycle->verify($this->debt, $this->user(), $this->reason ?: null), 'Dívida conferida: liberada para cobrança.', ['panel', 'reason']);
     }
 
-    public function hold(DebtLifecycleService $lifecycle): void
+    public function advance(DebtLifecycleService $lifecycle): void
     {
-        $this->validate([
-            'holdType' => ['required', 'in:'.implode(',', array_keys(self::HOLDS))],
-            'holdOperation' => ['required', 'in:place,release'],
-        ], [], ['holdType' => 'retenção']);
+        $this->attempt(fn () => $lifecycle->advance($this->debt, $this->reason, $this->user()),
+            'Caso encaminhado para '.(Debt::STAGES[$this->debt->nextStage()] ?? 'a próxima etapa').'.', ['panel', 'reason']);
+    }
 
-        $this->attempt(fn () => $this->holdOperation === 'place'
-            ? $lifecycle->placeHold($this->debt, $this->holdType, $this->holdReason ?: null, $this->user())
-            : $lifecycle->releaseHold($this->debt, $this->holdType, $this->holdReason ?: null, $this->user()),
-            $this->holdOperation === 'place' ? 'Retenção ativada: cobrança pausada.' : 'Retenção liberada.',
-            ['panel', 'holdType', 'holdReason']);
+    public function suspend(DebtLifecycleService $lifecycle): void
+    {
+        $this->validate(['suspensionReason' => ['required', 'in:'.implode(',', array_keys(Debt::SUSPENSION_REASONS))]], [], ['suspensionReason' => 'motivo']);
+
+        $this->attempt(fn () => $lifecycle->suspend($this->debt, $this->suspensionReason, $this->reason ?: null, $this->user()),
+            'Cobrança suspensa.', ['panel', 'reason']);
+    }
+
+    public function resume(DebtLifecycleService $lifecycle): void
+    {
+        $this->attempt(fn () => $lifecycle->resume($this->debt, $this->reason, $this->user()), 'Cobrança retomada.', ['panel', 'reason']);
+    }
+
+    public function close(DebtLifecycleService $lifecycle): void
+    {
+        // Writing a case off is a management decision (same people who assign collectors).
+        Gate::authorize('create', DebtAssignment::class);
+
+        $this->attempt(fn () => $lifecycle->close($this->debt, $this->reason, $this->user()), 'Caso encerrado.', ['panel', 'reason']);
     }
 
     public function assign(DebtLifecycleService $lifecycle): void
@@ -184,8 +188,7 @@ class Show extends Component
             collector: User::findOrFail((int) $this->collectorId),
             assignedBy: $this->user(),
             notes: $this->assignNotes ?: null,
-            activateIfReady: $this->activateIfReady,
-        ), 'Cobrador atribuído.', ['panel', 'collectorId', 'assignNotes', 'activateIfReady']);
+        ), 'Responsável definido.', ['panel', 'collectorId', 'assignNotes']);
     }
 
     public function endAssignment(DebtLifecycleService $lifecycle): void
@@ -194,7 +197,7 @@ class Show extends Component
         abort_unless($assignment !== null, 404);
         Gate::authorize('delete', $assignment);
 
-        $this->attempt(fn () => $lifecycle->endAssignment($this->debt, 'manual_end', $this->user()), 'Atribuição encerrada.');
+        $this->attempt(fn () => $lifecycle->endAssignment($this->debt, 'manual_end', $this->user()), 'Caso sem responsável.');
     }
 
     /**
@@ -272,10 +275,28 @@ class Show extends Component
             ->orderBy('name')->pluck('name', 'id')->all();
     }
 
+    /**
+     * The one thing to do next where the case is now: [label, panel] or
+     * [label, null, tab]; null when the case is finished.
+     *
+     * @return array{label: string, panel: ?string, tab: ?string}|null
+     */
+    public function nextStep(bool $isLegal): ?array
+    {
+        $step = fn (string $label, ?string $panel, ?string $tab = null): array => compact('label', 'panel', 'tab');
+
+        return match (true) {
+            $this->debt->isFinished() => null,
+            $this->debt->isSuspended() => $step('Retomar cobrança', 'resume'),
+            $this->debt->stage === Debt::STAGE_VERIFICATION => $step('Conferir e liberar para cobrança', 'verify'),
+            $isLegal && isset(self::STAGE_TABS[$this->debt->stage]) => $step('Trabalhar '.Debt::STAGES[$this->debt->stage], null, self::STAGE_TABS[$this->debt->stage]),
+            default => $step('Registrar contato', 'log'),
+        };
+    }
+
     public function render(): View
     {
-        $this->debt->load(['school', 'student', 'guardian', 'activeAssignment.collector']);
-        $lifecycle = app(DebtLifecycleService::class);
+        $this->debt->load(['school', 'student', 'guardian', 'activeAssignment.collector', 'agreements.installments']);
         $isLegal = LegalEscalationService::isLegalUser($this->user());
         $tabs = $isLegal ? self::TABS + self::LEGAL_TABS : self::TABS;
         // Normalize the property itself: the view reads $tab from it, and a legal tab
@@ -285,11 +306,11 @@ class Show extends Component
         return view('livewire.app.debts.show', [
             'tab' => $tab,
             'tabs' => $tabs,
-            'nextStatuses' => collect($lifecycle->allowedNextStatuses($this->debt))->mapWithKeys(fn (string $s): array => [$s => Debt::STATUSES[$s] ?? $s])->all(),
-            'canAssign' => Gate::allows('create', DebtAssignment::class),
-            'actions' => $tab === 'historico' ? $this->debt->collectionActions()->with('user')->latest('acted_at')->get() : collect(),
+            'next' => $this->nextStep($isLegal),
+            'canManage' => Gate::allows('create', DebtAssignment::class),
+            'timeline' => $tab === 'historico' ? CaseTimeline::for($this->debt, $isLegal) : collect(),
             'tasks' => $tab === 'tarefas' ? $this->debt->collectionTasks()->with('assignee')->orderByRaw("status = 'pending' desc")->orderBy('due_at')->get() : collect(),
-            'assignments' => $tab === 'atribuicoes' ? $this->debt->assignments()->with(['collector', 'assignedBy'])->latest('assigned_at')->get() : collect(),
+            'assignments' => $tab === 'responsavel' ? $this->debt->assignments()->with(['collector', 'assignedBy'])->latest('assigned_at')->get() : collect(),
             'payments' => $tab === 'pagamentos' ? $this->debt->payments()->with('reporter')->latest('paid_on')->latest('id')->get() : collect(),
             'canReviewPayments' => PaymentService::isFinance($this->user()),
         ])->title($this->debt->guardian?->name ?? "Dívida #{$this->debt->id}");

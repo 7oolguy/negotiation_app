@@ -126,10 +126,13 @@ class WebAppDemoSeeder extends Seeder
 
         // Disputed by the guardian: collection paused.
         $d6 = $this->debt($school, 'DEMO-006', 'Tiago Nunes', 'Lara Nunes', 90000, $u['collector'], $u['manager']);
-        $lifecycle->placeHold($d6, DebtLifecycleService::HOLD_DISPUTED, 'Responsável contesta a cobrança.', $u['collector']);
+        $lifecycle->suspend($d6, 'disputed', 'Responsável contesta a cobrança.', $u['collector']);
 
         // Ready for collection, nobody assigned yet.
-        $this->debt($school, 'DEMO-007', 'Helena Costa', 'Davi Costa', 70000, status: Debt::STATUS_READY_FOR_COLLECTION);
+        $this->debt($school, 'DEMO-007', 'Helena Costa', 'Davi Costa', 70000);
+
+        // Just imported: waiting for conferência with the school.
+        $this->debt($school, 'DEMO-011', 'Márcia Lopes', 'Theo Lopes', 55000, verified: false);
 
         // Legal track: Serasa waiting for decision, notice with a deadline, approved filing with events.
         $d8 = $this->debt($school, 'DEMO-008', 'Rogério Dias', 'Nina Dias', 450000, $u['collector'], $u['manager']);
@@ -147,8 +150,8 @@ class WebAppDemoSeeder extends Seeder
 
     }
 
-    /** Debt (+ original installments), optionally assigned and put in active collection. */
-    private function debt(School $school, string $ref, string $guardian, string $student, int $cents, ?User $collector = null, ?User $by = null, string $status = Debt::STATUS_ACTIVE_COLLECTION, int $installments = 1): Debt
+    /** Debt (+ original installments), conferida (in collection) unless $verified is false, optionally with a responsible collector. */
+    private function debt(School $school, string $ref, string $guardian, string $student, int $cents, ?User $collector = null, ?User $by = null, bool $verified = true, int $installments = 1): Debt
     {
         $debt = Debt::create([
             'school_id' => $school->id,
@@ -156,7 +159,6 @@ class WebAppDemoSeeder extends Seeder
             'guardian_id' => Guardian::create(['school_id' => $school->id, 'name' => $guardian, 'document' => str_pad((string) crc32($ref), 11, '0', STR_PAD_LEFT), 'document_type' => 'cpf'])->id,
             'external_reference' => $ref,
             'principal_cents' => $cents,
-            'status' => $status,
         ]);
 
         $share = intdiv($cents, $installments);
@@ -167,6 +169,8 @@ class WebAppDemoSeeder extends Seeder
                 'principal_cents' => $n === $installments ? $cents - $share * ($installments - 1) : $share,
             ]);
         }
+
+        $verified && app(DebtLifecycleService::class)->verify($debt, $by);
 
         if ($collector) {
             app(DebtLifecycleService::class)->assignCollector($debt, $collector, $by);

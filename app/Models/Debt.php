@@ -15,32 +15,55 @@ class Debt extends Model
 {
     use Auditable, HasFactory, SoftDeletes;
 
-    public const STATUS_IMPORTED = 'imported';
+    /*
+     * Stage (etapa): where the case is on the flowchart line. Moves forward
+     * only; not every case goes through every stage (Serasa may be skipped).
+     */
+    public const STAGE_VERIFICATION = 'verification';
 
-    public const STATUS_PENDING_VERIFICATION = 'pending_verification';
+    public const STAGE_COLLECTION = 'collection';
 
-    public const STATUS_READY_FOR_COLLECTION = 'ready_for_collection';
+    public const STAGE_SERASA = 'serasa';
 
-    public const STATUS_ACTIVE_COLLECTION = 'active_collection';
+    public const STAGE_EXTRAJUDICIAL = 'extrajudicial';
 
-    public const STATUS_NEGOTIATING = 'negotiating';
+    public const STAGE_JUDICIAL = 'judicial';
 
-    public const STATUS_AGREED = 'agreed';
+    /** In order: the position is what "forward" means. */
+    public const STAGES = [
+        self::STAGE_VERIFICATION => 'Conferência',
+        self::STAGE_COLLECTION => 'Cobrança',
+        self::STAGE_SERASA => 'Serasa',
+        self::STAGE_EXTRAJUDICIAL => 'Extrajudicial',
+        self::STAGE_JUDICIAL => 'Judicial',
+    ];
 
-    public const STATUS_SETTLED = 'settled';
+    /* Situation (situação): whether the case is moving. Independent of the stage. */
+    public const SITUATION_OPEN = 'open';
 
-    public const STATUS_WRITTEN_OFF = 'written_off';
+    public const SITUATION_SUSPENDED = 'suspended';
 
-    /** @var array<string, string> */
-    public const STATUSES = [
-        self::STATUS_IMPORTED => 'Importada',
-        self::STATUS_PENDING_VERIFICATION => 'Aguardando Verificação',
-        self::STATUS_READY_FOR_COLLECTION => 'Pronta para Cobrança',
-        self::STATUS_ACTIVE_COLLECTION => 'Em Cobrança Ativa',
-        self::STATUS_NEGOTIATING => 'Em Negociação',
-        self::STATUS_AGREED => 'Com Acordo',
-        self::STATUS_SETTLED => 'Quitada',
-        self::STATUS_WRITTEN_OFF => 'Baixada / Encerrada',
+    public const SITUATION_SETTLED = 'settled';
+
+    public const SITUATION_CLOSED = 'closed';
+
+    public const SITUATIONS = [
+        self::SITUATION_OPEN => 'Em andamento',
+        self::SITUATION_SUSPENDED => 'Suspenso',
+        self::SITUATION_SETTLED => 'Quitado',
+        self::SITUATION_CLOSED => 'Encerrado',
+    ];
+
+    public const SUSPENSION_REASONS = [
+        'disputed' => 'Contestado pelo responsável',
+        'reported_paid' => 'Pagamento informado, aguardando conferência',
+        'other' => 'Outro motivo',
+    ];
+
+    /** Same as the column defaults, so a freshly created model already knows where it is. */
+    protected $attributes = [
+        'stage' => self::STAGE_VERIFICATION,
+        'situation' => self::SITUATION_OPEN,
     ];
 
     protected $fillable = [
@@ -53,10 +76,10 @@ class Debt extends Model
         'interest_cents',
         'fine_cents',
         'correction_cents',
-        'status',
-        'is_disputed',
-        'is_suspended',
-        'under_payment_verification',
+        'stage',
+        'situation',
+        'suspension_reason',
+        'situation_notes',
         'notes',
     ];
 
@@ -65,9 +88,6 @@ class Debt extends Model
         'interest_cents' => 'integer',
         'fine_cents' => 'integer',
         'correction_cents' => 'integer',
-        'is_disputed' => 'boolean',
-        'is_suspended' => 'boolean',
-        'under_payment_verification' => 'boolean',
     ];
 
     public function school(): BelongsTo
@@ -194,12 +214,75 @@ class Debt extends Model
             + (int) $this->correction_cents;
     }
 
-    /**
-     * Any active operational hold pauses collection activity.
-     */
-    public function isCollectionPaused(): bool
+    public function isOpen(): bool
     {
-        return (bool) ($this->is_disputed || $this->is_suspended || $this->under_payment_verification);
+        return $this->situation === self::SITUATION_OPEN;
+    }
+
+    public function isSuspended(): bool
+    {
+        return $this->situation === self::SITUATION_SUSPENDED;
+    }
+
+    /** Settled or closed: nothing else happens on the case. */
+    public function isFinished(): bool
+    {
+        return in_array($this->situation, [self::SITUATION_SETTLED, self::SITUATION_CLOSED], true);
+    }
+
+    /** Position on the line, to compare stages ("is it past Serasa?"). */
+    public static function stageIndex(string $stage): int
+    {
+        return (int) array_search($stage, array_keys(self::STAGES), true);
+    }
+
+    /** Next stage on the line, or null at the end. */
+    public function nextStage(): ?string
+    {
+        return array_keys(self::STAGES)[self::stageIndex($this->stage) + 1] ?? null;
+    }
+
+    /**
+     * Negotiation is not a stage (it happens at any stage): "agreed" while a
+     * signed formal agreement runs; "negotiating" while a proposal waits for
+     * approval or signature, or an approved promise to pay runs; else null.
+     */
+    public function negotiationState(): ?string
+    {
+        $agreements = $this->relationLoaded('agreements') ? $this->agreements : $this->agreements()->get();
+
+        return match (true) {
+            $agreements->contains(fn (Agreement $a) => $a->kind === Agreement::KIND_AGREEMENT && $a->status === Agreement::STATUS_SIGNED) => 'agreed',
+            $agreements->contains(fn (Agreement $a) => in_array($a->status, [Agreement::STATUS_PENDING_APPROVAL, Agreement::STATUS_APPROVED], true)) => 'negotiating',
+            default => null,
+        };
+    }
+
+    /**
+     * Cases in one of the school-facing statuses (DebtPresenter::portalStatus):
+     * same rules, as a query.
+     */
+    public function scopePortalStatus(Builder $query, string $key): Builder
+    {
+        $agreed = fn (Builder $q) => $q->whereHas('agreements', fn (Builder $a) => $a->where('kind', Agreement::KIND_AGREEMENT)->where('status', Agreement::STATUS_SIGNED));
+        $working = fn (Builder $q) => $q->where('situation', self::SITUATION_OPEN)->where('stage', '!=', self::STAGE_VERIFICATION);
+
+        return match ($key) {
+            'paid' => $query->where('situation', self::SITUATION_SETTLED),
+            'closed' => $query->where('situation', self::SITUATION_CLOSED),
+            'checking' => $query->where(fn (Builder $q) => $q->where('situation', self::SITUATION_SUSPENDED)
+                ->orWhere(fn (Builder $q) => $q->where('situation', self::SITUATION_OPEN)->where('stage', self::STAGE_VERIFICATION))),
+            'agreed' => $query->where($working)->where($agreed),
+            'legal' => $query->where($working)->whereNot($agreed)->whereIn('stage', [self::STAGE_SERASA, self::STAGE_EXTRAJUDICIAL, self::STAGE_JUDICIAL]),
+            'collecting' => $query->where($working)->whereNot($agreed)->where('stage', self::STAGE_COLLECTION),
+            default => $query,
+        };
+    }
+
+    /** Cases still being worked (open or suspended). */
+    public function scopeUnfinished(Builder $query): Builder
+    {
+        return $query->whereIn('situation', [self::SITUATION_OPEN, self::SITUATION_SUSPENDED]);
     }
 
     public function scopeForUser(Builder $query, User $user): Builder

@@ -55,14 +55,15 @@ class Phase10ManagerReportsTest extends TestCase
         return $user;
     }
 
-    private function debt(School $school, int $principal, string $status = Debt::STATUS_ACTIVE_COLLECTION): Debt
+    private function debt(School $school, int $principal, string $situation = Debt::SITUATION_OPEN): Debt
     {
         return Debt::create([
             'school_id' => $school->id,
             'student_id' => Student::create(['school_id' => $school->id, 'name' => 'Aluno', 'enrollment_code' => uniqid('RA-'), 'status' => 'active'])->id,
             'guardian_id' => Guardian::create(['school_id' => $school->id, 'name' => 'Resp', 'document' => (string) random_int(10000000000, 99999999999), 'document_type' => 'cpf'])->id,
             'principal_cents' => $principal,
-            'status' => $status,
+            'stage' => Debt::STAGE_COLLECTION,
+            'situation' => $situation,
         ]);
     }
 
@@ -133,7 +134,7 @@ class Phase10ManagerReportsTest extends TestCase
     {
         $other = $this->user('collector', 'Cobrador Beto');
         $debt = $this->debt($this->schoolA, 100000);
-        $closedDebt = $this->debt($this->schoolA, 10000, Debt::STATUS_SETTLED);
+        $closedDebt = $this->debt($this->schoolA, 10000, Debt::SITUATION_SETTLED);
 
         DebtAssignment::create(['debt_id' => $debt->id, 'collector_id' => $this->collector->id, 'assigned_at' => '2026-10-01 00:00', 'ended_at' => '2026-10-11 00:00']);
         DebtAssignment::create(['debt_id' => $debt->id, 'collector_id' => $other->id, 'assigned_at' => '2026-10-11 00:00']);
@@ -166,7 +167,7 @@ class Phase10ManagerReportsTest extends TestCase
         $debt->installments()->create(['installment_number' => 4, 'due_date' => $today->subDays(400), 'principal_cents' => 4000]);
         $debt->installments()->create(['installment_number' => 5, 'due_date' => $today->subDays(400), 'principal_cents' => 9999, 'paid_cents' => 9999, 'status' => 'paid']);
 
-        $settled = $this->debt($this->schoolA, 0, Debt::STATUS_SETTLED);
+        $settled = $this->debt($this->schoolA, 0, Debt::SITUATION_SETTLED);
         $settled->installments()->create(['installment_number' => 1, 'due_date' => $today->subDays(10), 'principal_cents' => 8888]);
 
         $noInstallments = $this->debt($this->schoolA, 6000);

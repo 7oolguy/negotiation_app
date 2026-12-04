@@ -178,9 +178,7 @@ class PaymentAllocator
             return;
         }
 
-        if ($this->lifecycle->canTransition($debt, Debt::STATUS_SETTLED)) {
-            $this->lifecycle->transition($debt, Debt::STATUS_SETTLED, reason: 'Quitada por pagamentos confirmados.');
-        }
+        $this->lifecycle->settle($debt, 'Quitada por pagamentos confirmados.');
     }
 
     private function reopenIfNoLongerPaid(Debt $debt, ?Agreement $agreement): void
@@ -193,14 +191,8 @@ class PaymentAllocator
             ]);
         }
 
-        if ($debt->status === Debt::STATUS_SETTLED) {
-            $target = match ($agreement?->kind) {
-                Agreement::KIND_AGREEMENT => Debt::STATUS_AGREED,
-                Agreement::KIND_PROMISE => Debt::STATUS_NEGOTIATING,
-                default => Debt::STATUS_ACTIVE_COLLECTION,
-            };
-
-            $this->lifecycle->reopenAfterReversal($debt, $target, 'Pagamento estornado.');
+        if ($debt->situation === Debt::SITUATION_SETTLED) {
+            $this->lifecycle->reopenAfterReversal($debt, 'Pagamento estornado.');
         }
     }
 

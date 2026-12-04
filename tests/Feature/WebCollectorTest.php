@@ -72,7 +72,7 @@ class WebCollectorTest extends TestCase
             'student_id' => Student::create(['school_id' => $this->school->id, 'name' => "Aluno de {$guardian}", 'enrollment_code' => uniqid('RA-'), 'status' => 'active'])->id,
             'guardian_id' => Guardian::create(['school_id' => $this->school->id, 'name' => $guardian, 'document' => (string) random_int(10000000000, 99999999999), 'document_type' => 'cpf'])->id,
             'principal_cents' => 100000,
-            'status' => Debt::STATUS_ACTIVE_COLLECTION,
+            'stage' => Debt::STAGE_COLLECTION,
         ]);
         $debt->installments()->create(['installment_number' => 1, 'due_date' => now()->subMonth(), 'principal_cents' => 100000]);
 
@@ -127,27 +127,39 @@ class WebCollectorTest extends TestCase
         $this->assertSame([(int) $this->collector->id, 'Confirmar pagamento'], [(int) CollectionTask::sole()->assigned_to, CollectionTask::sole()->title]);
     }
 
-    public function test_status_holds_and_assignment_follow_the_service_rules(): void
+    public function test_stage_suspension_close_and_responsible_follow_the_service_rules(): void
     {
         $this->actingAs($this->collector);
         $page = Livewire::test(DebtShow::class, ['debt' => $this->debt]);
 
-        $page->set('targetStatus', Debt::STATUS_IMPORTED)->call('moveStatus')->assertHasErrors('targetStatus'); // not an allowed next status
+        // Forward needs a reason; then the case moves one stage and never back.
+        $page->call('open', 'advance')->call('advance')->assertSee('Informe por que');
+        $page->set('reason', 'Sem resposta após 5 contatos')->call('advance')->assertSee('Caso encaminhado para Serasa');
+        $this->assertSame(Debt::STAGE_SERASA, $this->debt->refresh()->stage);
 
-        $page->set('holdType', DebtLifecycleService::HOLD_DISPUTED)->set('holdOperation', 'place')->set('holdReason', 'Responsável contesta')->call('hold');
-        $this->assertTrue($this->debt->refresh()->is_disputed);
+        $page->call('open', 'suspend')->set('suspensionReason', 'disputed')->set('reason', 'Responsável contesta')->call('suspend')->assertSee('Cobrança suspensa.');
+        $this->assertSame([Debt::SITUATION_SUSPENDED, 'disputed'], [$this->debt->refresh()->situation, $this->debt->suspension_reason]);
+        $page->assertSee('Retomar cobrança'); // the next step while suspended
 
-        // A disputed debt cannot be negotiated: the service blocks it and the tab says why.
+        // A suspended case cannot be negotiated: the service blocks it and the tab says why.
         Livewire::test(Agreements::class, ['debt' => $this->debt])
             ->set('kind', Agreement::KIND_PROMISE)->set('firstDueDate', '2026-10-20')->call('propose')
-            ->assertSee('Cobrança pausada');
+            ->assertSee('Cobrança suspensa');
         $this->assertSame(0, Agreement::count());
+
+        $page->call('open', 'resume')->set('reason', 'Escola confirmou o débito')->call('resume')->assertSee('Cobrança retomada.');
+        $this->assertTrue($this->debt->refresh()->isOpen());
+
+        // Only managers write a case off.
+        Livewire::test(DebtShow::class, ['debt' => $this->debt])->set('reason', 'x')->call('close')->assertForbidden();
 
         // Collectors cannot reassign; managers can.
         $page->set('collectorId', (string) $this->otherCollector->id)->call('assign')->assertForbidden();
         $this->actingAs($this->manager);
         Livewire::test(DebtShow::class, ['debt' => $this->debt])->set('collectorId', (string) $this->otherCollector->id)->call('assign')->assertHasNoErrors();
         $this->assertSame((int) $this->otherCollector->id, (int) $this->debt->refresh()->activeAssignment->collector_id);
+        Livewire::test(DebtShow::class, ['debt' => $this->debt])->call('open', 'close')->set('reason', 'Escola retirou a dívida')->call('close')->assertSee('Caso encerrado.');
+        $this->assertSame(Debt::SITUATION_CLOSED, $this->debt->refresh()->situation);
     }
 
     public function test_agreement_outside_limits_needs_another_managers_approval_and_signature_evidence(): void
@@ -171,7 +183,7 @@ class WebCollectorTest extends TestCase
         $tab->set('acceptanceEvidence', UploadedFile::fake()->create('aceite.pdf', 10, 'application/pdf'))->call('sign', $agreement->id)->assertHasNoErrors();
 
         $this->assertSame(Agreement::STATUS_SIGNED, $agreement->refresh()->status);
-        $this->assertSame(Debt::STATUS_AGREED, $this->debt->refresh()->status, 'signed is not settled');
+        $this->assertSame(['agreed', Debt::SITUATION_OPEN], [$this->debt->refresh()->negotiationState(), $this->debt->situation], 'signed is not settled');
 
         // Ids from another debt are rejected.
         $foreign = $this->debt('Resp Outro');

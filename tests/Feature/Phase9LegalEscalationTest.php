@@ -71,7 +71,7 @@ class Phase9LegalEscalationTest extends TestCase
             'student_id' => Student::create(['school_id' => $this->school->id, 'name' => 'Aluno', 'enrollment_code' => uniqid('RA-'), 'status' => 'active'])->id,
             'guardian_id' => Guardian::create(['school_id' => $this->school->id, 'name' => 'Resp Silva', 'document' => (string) random_int(10000000000, 99999999999), 'document_type' => 'cpf'])->id,
             'principal_cents' => 100000,
-            'status' => Debt::STATUS_ACTIVE_COLLECTION,
+            'stage' => Debt::STAGE_COLLECTION,
             ...$attributes,
         ]);
     }
@@ -119,18 +119,18 @@ class Phase9LegalEscalationTest extends TestCase
 
     public function test_serasa_is_blocked_on_held_or_closed_debts_and_skip_needs_justification(): void
     {
-        $disputed = $this->debt(['is_disputed' => true]);
-        $settled = $this->debt(['status' => Debt::STATUS_SETTLED]);
+        $disputed = $this->debt(['situation' => Debt::SITUATION_SUSPENDED, 'suspension_reason' => 'disputed']);
+        $settled = $this->debt(['situation' => Debt::SITUATION_SETTLED]);
 
-        $this->assertBlocked(fn () => $this->legal->requestSerasa($disputed, 'x', $this->lawyer), 'Cobrança pausada');
+        $this->assertBlocked(fn () => $this->legal->requestSerasa($disputed, 'x', $this->lawyer), 'Cobrança suspensa');
         $this->assertBlocked(fn () => $this->legal->requestSerasa($settled, 'x', $this->lawyer), 'encerrada');
         $this->assertBlocked(fn () => $this->legal->skipSerasa($this->debt, ' ', $this->lawyer), 'justificativa');
 
         // A dispute raised after approval also blocks the inclusion.
         $record = $this->legal->requestSerasa($this->debt, 'Análise', $this->lawyer);
         $this->legal->decideSerasa($record, true, $this->manager);
-        $this->debt->update(['is_disputed' => true]);
-        $this->assertBlocked(fn () => $this->legal->includeSerasa($record->fresh(), CarbonImmutable::today(), $this->lawyer), 'Cobrança pausada');
+        $this->debt->update(['situation' => Debt::SITUATION_SUSPENDED, 'suspension_reason' => 'disputed']);
+        $this->assertBlocked(fn () => $this->legal->includeSerasa($record->fresh(), CarbonImmutable::today(), $this->lawyer), 'Cobrança suspensa');
 
         $this->assertSame(SerasaRecord::STATUS_SKIPPED, $this->legal->skipSerasa($this->debt(), 'Valor baixo; acordo em curso.', $this->lawyer)->status);
     }

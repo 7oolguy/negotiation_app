@@ -20,7 +20,6 @@ class SchoolPortalMetrics
     public function for(User $user): array
     {
         $schoolIds = $user->schools()->pluck('schools.id')->all();
-        $closed = [Debt::STATUS_SETTLED, Debt::STATUS_WRITTEN_OFF];
 
         $debts = fn () => DB::table('debts')->whereIn('school_id', $schoolIds)->whereNull('deleted_at');
 
@@ -28,10 +27,10 @@ class SchoolPortalMetrics
         $installmentsOpen = (int) DB::table('debt_installments')
             ->join('debts', 'debts.id', '=', 'debt_installments.debt_id')
             ->whereIn('debts.school_id', $schoolIds)->whereNull('debts.deleted_at')
-            ->whereNotIn('debts.status', $closed)
+            ->whereIn('debts.situation', [Debt::SITUATION_OPEN, Debt::SITUATION_SUSPENDED])
             ->sum(DB::raw('debt_installments.principal_cents + debt_installments.interest_cents + debt_installments.fine_cents + debt_installments.correction_cents - debt_installments.paid_cents'));
 
-        $noInstallments = $debts()->whereNotIn('status', $closed)->whereNotExists(
+        $noInstallments = $debts()->whereIn('situation', [Debt::SITUATION_OPEN, Debt::SITUATION_SUSPENDED])->whereNotExists(
             fn ($q) => $q->from('debt_installments')->whereColumn('debt_installments.debt_id', 'debts.id')
         );
         $noInstallmentsTotal = (int) (clone $noInstallments)->sum(DB::raw('principal_cents + interest_cents + fine_cents + correction_cents'));
@@ -63,7 +62,7 @@ class SchoolPortalMetrics
             'agreement_open_cents' => $agreementOpen,
             'recovered_cents' => (int) $recovered()->sum('payment_allocations.amount_cents'),
             'recovered_month_cents' => (int) $recovered()->where('payment_allocations.created_at', '>=', now()->startOfMonth())->sum('payment_allocations.amount_cents'),
-            'debts_in_collection' => $debts()->whereNotIn('status', $closed)->count(),
+            'debts_in_collection' => $debts()->whereIn('situation', [Debt::SITUATION_OPEN, Debt::SITUATION_SUSPENDED])->count(),
             'active_agreements' => (clone $activeAgreements)->count(),
         ];
     }

@@ -143,7 +143,7 @@ class ManagerReportService
             ->join('debts', 'debts.id', '=', 'debt_assignments.debt_id')
             ->whereNull('debt_assignments.ended_at')
             ->whereNull('debts.deleted_at')
-            ->whereNotIn('debts.status', [Debt::STATUS_SETTLED, Debt::STATUS_WRITTEN_OFF])
+            ->whereIn('debts.situation', [Debt::SITUATION_OPEN, Debt::SITUATION_SUSPENDED])
             ->when($schoolId, fn (Builder $q) => $q->where('debts.school_id', $schoolId))
             ->groupBy('debt_assignments.collector_id')
             ->selectRaw('debt_assignments.collector_id as user_id, count(*) as cases')
@@ -192,13 +192,13 @@ class ManagerReportService
      */
     public function aging(CarbonImmutable $asOf, ?int $schoolId = null): array
     {
-        $closed = [Debt::STATUS_SETTLED, Debt::STATUS_WRITTEN_OFF];
+        $unfinished = [Debt::SITUATION_OPEN, Debt::SITUATION_SUSPENDED];
 
         // Grouped by due date in SQL, bucketed in PHP: keeps the date math DB-agnostic.
         $byDueDate = DB::table('debt_installments')
             ->join('debts', 'debts.id', '=', 'debt_installments.debt_id')
             ->whereNull('debts.deleted_at')
-            ->whereNotIn('debts.status', $closed)
+            ->whereIn('debts.situation', $unfinished)
             ->whereIn('debt_installments.status', ['open', 'partial'])
             ->when($schoolId, fn (Builder $q) => $q->where('debts.school_id', $schoolId))
             ->groupBy('debt_installments.due_date')
@@ -222,7 +222,7 @@ class ManagerReportService
         // Debts without installments: face value minus payments posted against the total.
         $noInstallments = DB::table('debts')
             ->whereNull('debts.deleted_at')
-            ->whereNotIn('debts.status', $closed)
+            ->whereIn('debts.situation', $unfinished)
             ->when($schoolId, fn (Builder $q) => $q->where('debts.school_id', $schoolId))
             ->whereNotExists(fn ($q) => $q->from('debt_installments')->whereColumn('debt_installments.debt_id', 'debts.id'));
         $noInstallmentsTotal = (int) (clone $noInstallments)->sum(DB::raw('principal_cents + interest_cents + fine_cents + correction_cents'));

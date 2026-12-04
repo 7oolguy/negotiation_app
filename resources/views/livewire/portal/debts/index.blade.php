@@ -10,7 +10,7 @@
             <x-ui.input name="search" label="Buscar" placeholder="Aluno, responsável ou referência" wire:model.live.debounce.300ms="search" />
         </div>
         <div class="w-full sm:w-56">
-            <x-ui.select name="status" label="Situação" :options="Debt::STATUSES" placeholder="Todas" wire:model.live="status" />
+            <x-ui.select name="status" label="Situação" :options="DebtPresenter::PORTAL_LABELS" placeholder="Todas" wire:model.live="status" />
         </div>
     </div>
 
@@ -28,10 +28,8 @@
                 <x-ui.td>{{ $debt->guardian?->name }}</x-ui.td>
                 <x-ui.td>{{ $debt->external_reference ?? '—' }}</x-ui.td>
                 <x-ui.td>
-                    <x-ui.badge :tone="DebtPresenter::statusTone($debt->status)">{{ DebtPresenter::statusLabel($debt->status) }}</x-ui.badge>
-                    @if ($hold = DebtPresenter::holdLabel($debt))
-                        <p class="mt-1 text-xs text-warning">{{ $hold }}</p>
-                    @endif
+                    @php $portal = DebtPresenter::portalStatus($debt); @endphp
+                    <x-ui.badge :tone="$portal['tone']">{{ $portal['label'] }}</x-ui.badge>
                 </x-ui.td>
                 <x-ui.td align="right">{{ Money::brl($debt->totalAmountCents()) }}</x-ui.td>
                 <x-ui.td align="right">{{ Money::brl((int) $debt->recovered_cents) }}</x-ui.td>

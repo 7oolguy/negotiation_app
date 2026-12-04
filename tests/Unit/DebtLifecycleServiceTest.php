@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Models\AuditLog;
 use App\Models\CollectionAction;
 use App\Models\Debt;
 use App\Models\DebtAssignment;
@@ -52,141 +53,112 @@ class DebtLifecycleServiceTest extends TestCase
             'interest_cents' => 1500,
             'fine_cents' => 3000,
             'correction_cents' => 0,
-            'status' => Debt::STATUS_IMPORTED,
             ...$overrides,
         ]);
     }
 
-    public function test_enforces_valid_primary_lifecycle_progression_with_audit_logs(): void
+    public function test_a_new_debt_starts_in_conferencia_and_moves_forward_with_audit_logs(): void
     {
         $actor = User::factory()->create();
         $debt = $this->createDebt();
 
-        $debt = $this->service->transition($debt, Debt::STATUS_PENDING_VERIFICATION, $actor, 'Lote validado');
-        $this->assertSame(Debt::STATUS_PENDING_VERIFICATION, $debt->status);
+        $this->assertSame([Debt::STAGE_VERIFICATION, Debt::SITUATION_OPEN], [$debt->stage, $debt->situation]);
 
-        $debt = $this->service->transition($debt, Debt::STATUS_READY_FOR_COLLECTION, $actor, 'Documentação conferida');
-        $this->assertSame(Debt::STATUS_READY_FOR_COLLECTION, $debt->status);
+        // Nothing moves forward before conferência.
+        $this->assertRefused(fn () => $this->service->advance($debt, 'Sem solução', $actor), 'Confira a dívida');
 
-        $debt = $this->service->transition($debt, Debt::STATUS_ACTIVE_COLLECTION, $actor, 'Início de cobrança');
-        $this->assertSame(Debt::STATUS_ACTIVE_COLLECTION, $debt->status);
+        $debt = $this->service->verify($debt, $actor);
+        $this->assertSame(Debt::STAGE_COLLECTION, $debt->stage);
+        $this->assertRefused(fn () => $this->service->verify($debt, $actor), 'já foi conferida');
 
-        $this->assertDatabaseHas('audit_logs', [
-            'event' => 'debt_status_transitioned',
-            'auditable_type' => Debt::class,
-            'auditable_id' => $debt->id,
-        ]);
+        $this->assertRefused(fn () => $this->service->advance($debt, '', $actor), 'Informe por que');
+        $debt = $this->service->advance($debt, 'Sem resposta após cinco contatos.', $actor);
+        $this->assertSame(Debt::STAGE_SERASA, $debt->stage);
+
+        $log = AuditLog::where('auditable_id', $debt->id)->where('event', 'debt_stage_changed')->latest('id')->first();
+        $this->assertSame(['stage' => Debt::STAGE_COLLECTION], $log->old_values);
+        $this->assertSame('Sem resposta após cinco contatos.', $log->metadata['reason']);
     }
 
-    public function test_blocks_skipping_lifecycle_steps_and_invalid_transitions(): void
+    public function test_stage_never_moves_back_and_stops_at_judicial(): void
     {
-        $debt = $this->createDebt(['status' => Debt::STATUS_IMPORTED]);
+        $actor = User::factory()->create();
+        $debt = $this->createDebt(['stage' => Debt::STAGE_EXTRAJUDICIAL]);
 
-        $this->assertFalse($this->service->canTransition($debt, Debt::STATUS_READY_FOR_COLLECTION));
-        $this->assertFalse($this->service->canTransition($debt, Debt::STATUS_ACTIVE_COLLECTION));
+        // A legal step that starts at an earlier stage leaves the case where it is.
+        $this->assertSame(Debt::STAGE_EXTRAJUDICIAL, $this->service->reachStage($debt, Debt::STAGE_SERASA, $actor, 'x')->stage);
+        // Skipping ahead is allowed (not every case goes through every stage).
+        $debt = $this->service->reachStage($debt, Debt::STAGE_JUDICIAL, $actor, 'Análise judicial aberta.');
+        $this->assertSame(Debt::STAGE_JUDICIAL, $debt->stage);
 
-        try {
-            $this->service->transition($debt, Debt::STATUS_ACTIVE_COLLECTION);
-            $this->fail('Expected DomainException when jumping from imported to active_collection.');
-        } catch (DomainException $e) {
-            $this->assertStringContainsString('Transição de status não permitida', $e->getMessage());
-        }
-
-        $settled = $this->createDebt(['status' => Debt::STATUS_SETTLED]);
-        $this->assertSame([], $this->service->allowedNextStatuses($settled));
-
-        $this->expectException(DomainException::class);
-        $this->service->transition($settled, Debt::STATUS_ACTIVE_COLLECTION);
+        $this->assertRefused(fn () => $this->service->advance($debt, 'Mais uma', $actor), 'última etapa');
     }
 
-    public function test_disputed_and_suspended_holds_pause_collection_and_block_outbound_contacts(): void
+    public function test_suspension_pauses_everything_until_resumed(): void
     {
         $collector = User::factory()->create();
-        $debt = $this->createDebt(['status' => Debt::STATUS_READY_FOR_COLLECTION]);
+        $debt = $this->createDebt(['stage' => Debt::STAGE_COLLECTION]);
 
-        // Place dispute hold: cannot enter active_collection.
-        $debt = $this->service->placeHold($debt, DebtLifecycleService::HOLD_DISPUTED, 'Responsável contesta valor', $collector);
-        $this->assertTrue($debt->is_disputed);
-        $this->assertTrue($debt->isCollectionPaused());
-        $this->assertFalse($this->service->canTransition($debt, Debt::STATUS_ACTIVE_COLLECTION));
+        $debt = $this->service->suspend($debt, 'disputed', 'Responsável contesta a mensalidade de março.', $collector);
+        $this->assertSame([Debt::SITUATION_SUSPENDED, 'disputed'], [$debt->situation, $debt->suspension_reason]);
 
-        try {
-            $this->service->transition($debt, Debt::STATUS_ACTIVE_COLLECTION, $collector);
-            $this->fail('Expected DomainException when activating a disputed debt.');
-        } catch (DomainException $e) {
-            $this->assertStringContainsString('dívida contestada', $e->getMessage());
-        }
+        $this->assertRefused(fn () => $this->service->logAction($debt, ['channel' => CollectionAction::CHANNEL_WHATSAPP, 'outcome' => 'contacted'], $collector), 'Cobrança suspensa');
+        $this->assertRefused(fn () => $this->service->advance($debt, 'Sem solução', $collector), 'Cobrança suspensa');
+        $this->assertRefused(fn () => $this->service->suspend($debt, 'other', null, $collector), 'Cobrança suspensa');
 
-        // Release dispute -> can activate collection.
-        $debt = $this->service->releaseHold($debt, DebtLifecycleService::HOLD_DISPUTED, 'Contestação improcedente', $collector);
-        $debt = $this->service->transition($debt, Debt::STATUS_ACTIVE_COLLECTION, $collector);
+        // Internal notes stay allowed while investigating.
+        $note = $this->service->logAction($debt, ['channel' => CollectionAction::CHANNEL_INTERNAL_NOTE, 'outcome' => 'note', 'notes' => 'Pedir contrato à escola.'], $collector);
+        $this->assertTrue($note->is_internal);
 
-        // Place suspended hold -> outbound contact blocked, internal note still allowed.
-        $debt = $this->service->placeHold($debt, DebtLifecycleService::HOLD_SUSPENDED, 'Pedido da diretoria', $collector);
-
-        try {
-            $this->service->logAction($debt, [
-                'channel' => CollectionAction::CHANNEL_WHATSAPP,
-                'outcome' => 'contacted',
-                'notes' => 'Tentativa de cobrança',
-            ], $collector);
-            $this->fail('Expected DomainException for outbound contact on suspended debt.');
-        } catch (DomainException $e) {
-            $this->assertStringContainsString('cobrança suspensa', $e->getMessage());
-        }
-
-        // Internal investigation note IS permitted while paused.
-        $internalNote = $this->service->logAction($debt, [
-            'channel' => CollectionAction::CHANNEL_INTERNAL_NOTE,
-            'outcome' => 'note',
-            'notes' => 'Aguardando retorno jurídico sobre suspensão.',
-        ], $collector);
-        $this->assertTrue($internalNote->is_internal);
-
-        // Release suspended hold -> outbound contact works again.
-        $debt = $this->service->releaseHold($debt, DebtLifecycleService::HOLD_SUSPENDED, 'Liberado', $collector);
-        $action = $this->service->logAction($debt, [
-            'channel' => CollectionAction::CHANNEL_PHONE,
-            'outcome' => 'contacted',
-            'notes' => 'Contato realizado após liberação.',
-        ], $collector);
-        $this->assertFalse($action->is_internal);
+        $this->assertRefused(fn () => $this->service->resume($debt, '', $collector), 'resultado da conferência');
+        $debt = $this->service->resume($debt, 'Escola confirmou o débito.', $collector);
+        $this->assertSame([Debt::SITUATION_OPEN, null], [$debt->situation, $debt->suspension_reason]);
     }
 
-    public function test_logging_disputed_or_reported_paid_outcome_automatically_pauses_collection(): void
+    public function test_logging_disputed_or_reported_paid_outcome_suspends_the_case(): void
     {
         $collector = User::factory()->create();
-        $debt = $this->createDebt(['status' => Debt::STATUS_ACTIVE_COLLECTION]);
 
-        $this->service->logAction($debt, [
-            'channel' => CollectionAction::CHANNEL_PHONE,
-            'outcome' => 'disputed',
-            'notes' => 'Responsável afirma já ter cancelado matrícula.',
-        ], $collector);
+        foreach (['disputed', 'reported_paid'] as $outcome) {
+            $debt = $this->createDebt(['stage' => Debt::STAGE_COLLECTION]);
+            $this->service->logAction($debt, ['channel' => CollectionAction::CHANNEL_PHONE, 'outcome' => $outcome], $collector);
 
-        $debt->refresh();
-        $this->assertTrue($debt->is_disputed);
-        $this->assertTrue($debt->isCollectionPaused());
-
-        // Subsequent outbound attempt is immediately paused.
-        $this->expectException(DomainException::class);
-        $this->service->logAction($debt, [
-            'channel' => CollectionAction::CHANNEL_WHATSAPP,
-            'outcome' => 'message_sent',
-            'notes' => 'Nova cobrança indevida',
-        ], $collector);
+            $this->assertSame([Debt::SITUATION_SUSPENDED, $outcome], [$debt->refresh()->situation, $debt->suspension_reason]);
+        }
     }
 
-    public function test_outbound_contact_is_blocked_before_debt_reaches_active_collection(): void
+    public function test_outbound_contact_is_blocked_during_conferencia(): void
     {
-        $collector = User::factory()->create();
-        $debt = $this->createDebt(['status' => Debt::STATUS_PENDING_VERIFICATION]);
+        $this->assertRefused(fn () => $this->service->logAction($this->createDebt(), ['channel' => CollectionAction::CHANNEL_WHATSAPP, 'outcome' => 'contacted'], User::factory()->create()), 'Confira a dívida');
+    }
 
-        $this->expectException(DomainException::class);
-        $this->service->logAction($debt, [
-            'channel' => CollectionAction::CHANNEL_WHATSAPP,
-            'outcome' => 'contacted',
-        ], $collector);
+    public function test_closing_needs_a_reason_and_only_payments_settle_or_reopen(): void
+    {
+        $actor = User::factory()->create();
+        $debt = $this->createDebt(['stage' => Debt::STAGE_COLLECTION]);
+
+        $this->assertRefused(fn () => $this->service->reopenAfterReversal($debt), 'Somente dívidas quitadas');
+        $debt = $this->service->settle($debt, 'Pago.');
+        $this->assertSame(Debt::SITUATION_SETTLED, $debt->situation);
+        $this->assertRefused(fn () => $this->service->close($debt, 'x', $actor), 'já está encerrada');
+        $this->assertSame(Debt::SITUATION_OPEN, $this->service->reopenAfterReversal($debt, 'Estorno.')->situation);
+
+        $this->assertRefused(fn () => $this->service->close($debt, '', $actor), 'motivo do encerramento');
+        $this->assertSame(Debt::SITUATION_CLOSED, $this->service->close($debt, 'Escola retirou a dívida.', $actor)->situation);
+        $this->assertRefused(fn () => $this->service->verify($debt, $actor), 'encerrada');
+    }
+
+    private function assertRefused(callable $call, string $message): void
+    {
+        try {
+            $call();
+        } catch (DomainException $e) {
+            $this->assertStringContainsString($message, $e->getMessage());
+
+            return;
+        }
+
+        $this->fail("Expected refusal: {$message}");
     }
 
     public function test_assigning_collector_closes_previous_assignment_and_db_prevents_two_active_assignments(): void
@@ -194,11 +166,9 @@ class DebtLifecycleServiceTest extends TestCase
         $manager = User::factory()->create();
         $collectorA = User::factory()->create();
         $collectorB = User::factory()->create();
-        $debt = $this->createDebt(['status' => Debt::STATUS_READY_FOR_COLLECTION]);
+        $debt = $this->createDebt(['stage' => Debt::STAGE_COLLECTION]);
 
-        $first = $this->service->assignCollector($debt, $collectorA, $manager, 'Primeira atribuição', activateIfReady: true);
-        $debt->refresh();
-        $this->assertSame(Debt::STATUS_ACTIVE_COLLECTION, $debt->status);
+        $first = $this->service->assignCollector($debt, $collectorA, $manager, 'Primeira atribuição');
         $this->assertTrue($first->isActive());
 
         $second = $this->service->assignCollector($debt, $collectorB, $manager, 'Redistribuição');

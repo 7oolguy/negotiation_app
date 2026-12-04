@@ -3,6 +3,7 @@
 namespace App\Livewire\Portal\Debts;
 
 use App\Models\Debt;
+use App\Support\DebtPresenter;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Layout;
@@ -33,14 +34,14 @@ class Index extends Component
     {
         $debts = Debt::query()
             ->forUser(auth()->user())
-            ->with(['school', 'student', 'guardian'])
+            ->with(['school', 'student', 'guardian', 'agreements'])
             ->withSum('paymentAllocations as recovered_cents', 'amount_cents')
             ->when($this->search !== '', fn (Builder $q) => $q->where(fn (Builder $q) => $q
                 ->where('external_reference', 'like', "%{$this->search}%")
                 ->orWhereHas('student', fn (Builder $s) => $s->where('name', 'like', "%{$this->search}%"))
                 ->orWhereHas('guardian', fn (Builder $g) => $g->where('name', 'like', "%{$this->search}%"))))
             // Only known statuses reach the query (the value comes from the URL).
-            ->when(array_key_exists($this->status, Debt::STATUSES), fn (Builder $q) => $q->where('status', $this->status))
+            ->when(array_key_exists($this->status, DebtPresenter::PORTAL_LABELS), fn (Builder $q) => $q->portalStatus($this->status))
             ->latest()
             ->paginate(20);
 

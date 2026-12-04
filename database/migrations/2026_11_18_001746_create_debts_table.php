@@ -23,11 +23,12 @@ return new class extends Migration
             $table->unsignedBigInteger('interest_cents')->default(0);
             $table->unsignedBigInteger('fine_cents')->default(0);
             $table->unsignedBigInteger('correction_cents')->default(0);
-            // Lifecycle status vs hold flags
-            $table->string('status')->default('imported'); // imported | pending_verification | ready_for_collection | active_collection | negotiating | agreed | settled | written_off
-            $table->boolean('is_disputed')->default(false);
-            $table->boolean('is_suspended')->default(false);
-            $table->boolean('under_payment_verification')->default(false);
+            // Where the case is on the flowchart line (forward only) and whether it is moving.
+            $table->string('stage')->default('verification'); // verification | collection | serasa | extrajudicial | judicial
+            $table->string('situation')->default('open'); // open | suspended | settled | closed
+            $table->string('suspension_reason')->nullable(); // disputed | reported_paid | other (only while suspended)
+            $table->text('situation_notes')->nullable(); // why it was suspended or closed
+            $table->index(['situation', 'stage']);
             $table->text('notes')->nullable();
             $table->timestamps();
             $table->softDeletes();

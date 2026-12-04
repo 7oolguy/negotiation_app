@@ -62,7 +62,7 @@ class Phase6AgreementsTest extends TestCase
             'interest_cents' => 12000,
             'fine_cents' => 8000,
             'correction_cents' => 0,
-            'status' => Debt::STATUS_ACTIVE_COLLECTION,
+            'stage' => Debt::STAGE_COLLECTION,
             ...$overrides,
         ]);
 
@@ -152,7 +152,7 @@ class Phase6AgreementsTest extends TestCase
         $this->assertSame(190000, $agreement->negotiated_total_cents);
         $this->assertSame(190000, (int) $agreement->installments()->sum('amount_cents'));
         $this->assertCount(4, $agreement->installments);
-        $this->assertSame(Debt::STATUS_NEGOTIATING, $debt->refresh()->status);
+        $this->assertSame('negotiating', $debt->refresh()->negotiationState());
     }
 
     public function test_proposal_beyond_limits_requires_manager_approval_with_separation_of_duties(): void
@@ -239,8 +239,8 @@ class Phase6AgreementsTest extends TestCase
 
         $this->assertSame(Agreement::STATUS_SIGNED, $signed->status);
         $debt->refresh();
-        $this->assertSame(Debt::STATUS_AGREED, $debt->status);
-        $this->assertNotSame(Debt::STATUS_SETTLED, $debt->status);
+        $this->assertSame('agreed', $debt->negotiationState());
+        $this->assertSame(Debt::SITUATION_OPEN, $debt->situation);
         $this->assertSame(200000, $debt->totalAmountCents());
         $this->assertSame($originalInstallments, $debt->installments()->get()->toArray());
         $this->assertSame(0, (int) DebtInstallment::where('debt_id', $debt->id)->sum('paid_cents'));
@@ -260,7 +260,7 @@ class Phase6AgreementsTest extends TestCase
         $this->assertSame(Agreement::STATUS_APPROVED, $promise->status);
         $this->assertCount(1, $promise->installments);
         $this->assertSame(200000, $promise->installments->first()->amount_cents);
-        $this->assertSame(Debt::STATUS_NEGOTIATING, $debt->refresh()->status);
+        $this->assertSame('negotiating', $debt->refresh()->negotiationState());
 
         try {
             $this->service->sign($promise, ['acceptance_channel' => 'whatsapp', 'accepted_at' => now(), 'acceptance_evidence_path' => 'x.png'], $collector);
@@ -278,7 +278,7 @@ class Phase6AgreementsTest extends TestCase
             $this->assertSame(Agreement::STATUS_CANCELLED, $promise->refresh()->status);
             $this->assertSame(Agreement::STATUS_CANCELLED, $promise->installments()->first()->status);
             $this->assertSame(Agreement::STATUS_APPROVED, $agreement->status);
-            $this->assertSame(Debt::STATUS_NEGOTIATING, $debt->refresh()->status);
+            $this->assertSame('negotiating', $debt->refresh()->negotiationState());
         }
     }
 
@@ -299,13 +299,13 @@ class Phase6AgreementsTest extends TestCase
         }
 
         $disputed = $this->createDebt($school);
-        app(DebtLifecycleService::class)->placeHold($disputed, DebtLifecycleService::HOLD_DISPUTED, 'Contestação');
+        app(DebtLifecycleService::class)->suspend($disputed, 'disputed', 'Contestação');
 
-        $this->expectExceptionMessage('Cobrança pausada');
+        $this->expectExceptionMessage('Cobrança suspensa');
         $this->service->propose($disputed, $this->terms(), $collector);
     }
 
-    public function test_broken_agreement_returns_debt_to_active_collection(): void
+    public function test_broken_agreement_ends_the_negotiation_and_the_case_goes_on(): void
     {
         $school = School::factory()->create();
         $this->createContract($school);
@@ -319,7 +319,7 @@ class Phase6AgreementsTest extends TestCase
 
         $this->assertSame(Agreement::STATUS_BROKEN, $broken->status);
         $this->assertNotNull($broken->closed_at);
-        $this->assertSame(Debt::STATUS_ACTIVE_COLLECTION, $debt->refresh()->status);
+        $this->assertSame([Debt::SITUATION_OPEN, null], [$debt->refresh()->situation, $debt->negotiationState()]);
         $this->assertSame(0, $broken->installments()->where('status', AgreementInstallment::STATUS_OPEN)->count());
     }
 
@@ -338,7 +338,7 @@ class Phase6AgreementsTest extends TestCase
         $this->service->sign($agreement, ['acceptance_channel' => 'email', 'accepted_at' => now()->subHour(), 'acceptance_evidence_path' => 'agreement-evidence/a.pdf'], $collector);
 
         try {
-            $this->service->propose($this->createDebt($schoolA, ['status' => Debt::STATUS_ACTIVE_COLLECTION]), $this->terms(), $viewer);
+            $this->service->propose($this->createDebt($schoolA, ['stage' => Debt::STAGE_COLLECTION]), $this->terms(), $viewer);
             $this->fail('School viewer must not negotiate.');
         } catch (DomainException) {
         }

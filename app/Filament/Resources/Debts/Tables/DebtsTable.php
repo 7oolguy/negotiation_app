@@ -10,7 +10,6 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
@@ -43,14 +42,13 @@ class DebtsTable
                 TextColumn::make('correction_cents')
                     ->numeric()
                     ->sortable(),
-                TextColumn::make('status')
-                    ->searchable(),
-                IconColumn::make('is_disputed')
-                    ->boolean(),
-                IconColumn::make('is_suspended')
-                    ->boolean(),
-                IconColumn::make('under_payment_verification')
-                    ->boolean(),
+                // Changed only on the case page (/app), through DebtLifecycleService.
+                TextColumn::make('stage')
+                    ->label('Etapa')
+                    ->formatStateUsing(fn (string $state): string => Debt::STAGES[$state] ?? $state),
+                TextColumn::make('situation')
+                    ->label('Situação')
+                    ->formatStateUsing(fn (string $state): string => Debt::SITUATIONS[$state] ?? $state),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
