@@ -125,7 +125,7 @@ class PendingWork
         if (PaymentService::isFinance($user)) {
             $payments = Payment::query()->where('status', Payment::STATUS_REPORTED)->where($viaDebt)->with('debt.guardian')->oldest()->get();
             foreach ($payments as $p) {
-                $push('payments', 'Pagamento', 'Conferir pagamento de '.Money::brl($p->amount_cents).' (recebido por '.mb_strtolower(Payment::RECEIVERS[$p->received_by] ?? '').')',
+                $push('payments', 'Pagamento', 'Conferir pagamento de '.Money::brl($p->amount_cents).' ('.mb_strtolower(Payment::CHANNELS[$p->paid_via] ?? '').')',
                     $p->debt, route('app.payments'), detail: 'Pago em '.$p->paid_on->format('d/m/Y'), key: "payment-{$p->id}");
             }
         }

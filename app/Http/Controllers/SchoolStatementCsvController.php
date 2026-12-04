@@ -30,23 +30,35 @@ class SchoolStatementCsvController extends Controller
             fwrite($out, "\xEF\xBB\xBF");
             $period = $s['period_start']->format('m/Y');
 
-            fputcsv($out, ['Prestação de contas', $school->name, $period], ';');
+            fputcsv($out, ['Prestação de contas', $school->name, $period, $s['statement'] ? 'Fechada' : 'Em aberto'], ';');
             fputcsv($out, ['Negociado (acordos do mês)', $money($s['negotiated_cents'])], ';');
-            fputcsv($out, ['Recebido pela escola', $money($s['received_school_cents'])], ';');
-            fputcsv($out, ['Recebido pelo escritório (a repassar)', $money($s['received_office_cents'])], ';');
-            fputcsv($out, ['Total recebido', $money($s['received_cents'])], ';');
+            fputcsv($out, ['Recebido pela escola', $money($s['received_cents'])], ';');
+            fputcsv($out, ['Honorários', $money($s['fee_cents']), $s['fee_complete'] ? '' : 'Incompleto: regra de honorários não definida'], ';');
+            fputcsv($out, ['Despesas autorizadas', $money($s['expenses_cents'])], ';');
+            fputcsv($out, ['Total devido ao escritório', $money($s['total_due_cents'])], ';');
             fputcsv($out, [], ';');
-            fputcsv($out, ['Data', 'Aluno', 'Referência', 'Recebido por', 'Tipo', 'Valor (R$)'], ';');
+            fputcsv($out, ['Data', 'Aluno', 'Referência', 'Pago', 'Tipo', 'Valor (R$)', 'Taxa (%)', 'Honorários (R$)', 'Observação'], ';');
 
             foreach ($s['receipts'] as $r) {
                 fputcsv($out, [
-                    CarbonImmutable::parse($r->paid_on)->format('d/m/Y'),
-                    $r->student_name,
-                    $r->external_reference,
-                    Payment::RECEIVERS[$r->received_by] ?? $r->received_by,
-                    $r->is_refund ? 'Estorno' : 'Pagamento',
-                    $money((int) $r->amount_cents),
+                    CarbonImmutable::parse($r['date'])->format('d/m/Y'),
+                    $r['student_name'],
+                    $r['external_reference'],
+                    Payment::CHANNELS[$r['paid_via']] ?? $r['paid_via'],
+                    $r['is_refund'] ? 'Estorno' : 'Pagamento',
+                    $money($r['amount_cents']),
+                    $r['rate_bps'] !== null ? number_format($r['rate_bps'] / 100, 2, ',', '') : '',
+                    $r['fee_cents'] !== null ? $money($r['fee_cents']) : '',
+                    $r['fee_note'],
                 ], ';');
+            }
+
+            if ($s['expenses']->isNotEmpty()) {
+                fputcsv($out, [], ';');
+                fputcsv($out, ['Data', 'Despesa', 'Autorização', 'Valor (R$)'], ';');
+                foreach ($s['expenses'] as $e) {
+                    fputcsv($out, [$e->incurred_on->format('d/m/Y'), $e->description, $e->authorization, $money($e->amount_cents)], ';');
+                }
             }
 
             fclose($out);

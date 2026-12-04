@@ -11,7 +11,7 @@
     <p class="text-sm text-muted">Valores em acordo ainda não são dinheiro recebido. Só o recebido é confirmado.</p>
 
     <div class="flex flex-wrap gap-3">
-        <x-ui.button :href="route('portal.debts.index')">Ver dívidas</x-ui.button>
+        <x-ui.button :href="route('portal.debts.index')">Ver casos</x-ui.button>
         <x-ui.button variant="secondary" :href="route('portal.statement')">Prestação de contas</x-ui.button>
     </div>
 </div>

@@ -70,7 +70,7 @@ class Phase10ManagerReportsTest extends TestCase
     private function pay(Debt $debt, int $cents): PaymentAllocation
     {
         $payment = Payment::create([
-            'debt_id' => $debt->id, 'amount_cents' => $cents, 'paid_on' => today(), 'received_by' => Payment::RECEIVED_BY_SCHOOL, 'status' => Payment::STATUS_CONFIRMED,
+            'debt_id' => $debt->id, 'amount_cents' => $cents, 'paid_on' => today(), 'paid_via' => Payment::VIA_SCHOOL, 'status' => Payment::STATUS_CONFIRMED,
         ]);
 
         return PaymentAllocation::create(['payment_id' => $payment->id, 'debt_id' => $debt->id, 'amount_cents' => $cents]);

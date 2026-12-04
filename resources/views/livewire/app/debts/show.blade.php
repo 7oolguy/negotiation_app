@@ -184,7 +184,7 @@
                         <div class="grid gap-4 sm:grid-cols-2">
                             <x-ui.input name="reportAmount" label="Valor pago (R$)" placeholder="1.250,00" inputmode="decimal" wire:model="reportAmount" />
                             <x-ui.input name="reportPaidOn" type="date" label="Data do pagamento" :max="today()->toDateString()" wire:model="reportPaidOn" />
-                            <x-ui.select name="reportReceivedBy" label="Recebido por" :options="Payment::RECEIVERS" wire:model="reportReceivedBy" />
+                            <x-ui.select name="reportPaidVia" label="Pago" :options="Payment::CHANNELS" wire:model="reportPaidVia" />
                             <x-ui.select name="reportMethod" label="Forma" :options="Payment::METHODS" placeholder="Não informar" wire:model="reportMethod" />
                         </div>
                         <div class="space-y-1.5">
@@ -284,11 +284,11 @@
                         <x-ui.alert>Há pagamentos aguardando conferência. <a class="underline" href="{{ route('app.payments') }}">Conferir em Pagamentos</a></x-ui.alert>
                     @endif
                     <x-ui.table :empty="$payments->isEmpty() ? 'Nenhum pagamento registrado.' : null">
-                        <x-slot:head><tr><x-ui.th>Pago em</x-ui.th><x-ui.th>Recebido por</x-ui.th><x-ui.th>Forma</x-ui.th><x-ui.th align="right">Valor</x-ui.th><x-ui.th>Situação</x-ui.th><x-ui.th>Informado por</x-ui.th><x-ui.th></x-ui.th></tr></x-slot:head>
+                        <x-slot:head><tr><x-ui.th>Pago em</x-ui.th><x-ui.th>Pago</x-ui.th><x-ui.th>Forma</x-ui.th><x-ui.th align="right">Valor</x-ui.th><x-ui.th>Situação</x-ui.th><x-ui.th>Informado por</x-ui.th><x-ui.th></x-ui.th></tr></x-slot:head>
                         @foreach ($payments as $p)
                             <tr wire:key="payment-{{ $p->id }}">
                                 <x-ui.td>{{ $p->paid_on->format('d/m/Y') }}</x-ui.td>
-                                <x-ui.td>{{ Payment::RECEIVERS[$p->received_by] ?? $p->received_by }}</x-ui.td>
+                                <x-ui.td>{{ Payment::CHANNELS[$p->paid_via] ?? $p->paid_via }}</x-ui.td>
                                 <x-ui.td>{{ Payment::METHODS[$p->method] ?? '—' }}</x-ui.td>
                                 <x-ui.td align="right">{{ Money::brl($p->amount_cents) }}</x-ui.td>
                                 <x-ui.td><x-ui.badge :tone="$p->statusTone()">{{ Payment::STATUSES[$p->status] ?? $p->status }}</x-ui.badge></x-ui.td>

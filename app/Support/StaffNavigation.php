@@ -5,6 +5,8 @@ namespace App\Support;
 use App\Models\Debt;
 use App\Models\Payment;
 use App\Models\User;
+use App\Services\LegalEscalationService;
+use App\Services\PaymentService;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -22,6 +24,7 @@ class StaffNavigation
             ['label' => 'Casos', 'route' => 'app.debts.index', 'visible' => $user->can('viewAny', Debt::class), 'match' => 'app.debts.*'],
             // Finance roles only (PaymentPolicy).
             ['label' => 'Pagamentos', 'route' => 'app.payments', 'visible' => $user->can('viewAny', Payment::class), 'group' => 'Financeiro'],
+            ['label' => 'Prestação de contas', 'route' => 'app.statements', 'visible' => PaymentService::isFinance($user) || LegalEscalationService::isLegalUser($user), 'group' => 'Financeiro'],
             ['label' => 'Relatórios gerenciais', 'route' => 'app.reports', 'visible' => Gate::forUser($user)->allows('view-manager-reports'), 'group' => 'Gestão'],
         ];
 

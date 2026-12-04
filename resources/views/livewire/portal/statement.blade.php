@@ -23,31 +23,17 @@
     @if (! $statement)
         <x-ui.alert tone="warning">Selecione uma escola e uma competência válidas.</x-ui.alert>
     @else
-        <x-ui.section title="Resumo do mês" description="Negociado não é dinheiro recebido; só o recebido é confirmado.">
-            <div class="grid gap-4 sm:grid-cols-3">
-                <x-ui.stat label="Negociado (acordos do mês)" :value="Money::brl($statement['negotiated_cents'])" />
-                <x-ui.stat label="Total recebido" :value="Money::brl($statement['received_cents'])" tone="success"
-                    :hint="'Pela escola '.Money::brl($statement['received_school_cents']).' · pelo escritório '.Money::brl($statement['received_office_cents'])" />
-            </div>
-            <p class="text-sm text-muted">Valores recebidos pelo escritório são repassados à escola.</p>
-        </x-ui.section>
+        @include('partials.statement', ['s' => $statement])
 
-        <x-ui.section title="Recebimentos confirmados">
-            <x-ui.table :empty="$statement['receipts']->isEmpty() ? 'Nenhum recebimento confirmado neste mês.' : null">
-                <x-slot:head>
-                    <tr><x-ui.th>Data</x-ui.th><x-ui.th>Aluno</x-ui.th><x-ui.th>Referência</x-ui.th><x-ui.th>Recebido por</x-ui.th><x-ui.th>Tipo</x-ui.th><x-ui.th align="right">Valor</x-ui.th></tr>
-                </x-slot:head>
-                @foreach ($statement['receipts'] as $r)
-                    <tr>
-                        <x-ui.td>{{ \Carbon\Carbon::parse($r->paid_on)->format('d/m/Y') }}</x-ui.td>
-                        <x-ui.td>{{ $r->student_name }}</x-ui.td>
-                        <x-ui.td>{{ $r->external_reference ?? '—' }}</x-ui.td>
-                        <x-ui.td>{{ \App\Models\Payment::RECEIVERS[$r->received_by] ?? $r->received_by }}</x-ui.td>
-                        <x-ui.td>{{ $r->is_refund ? 'Estorno' : 'Pagamento' }}</x-ui.td>
-                        <x-ui.td align="right">{{ Money::brl((int) $r->amount_cents) }}</x-ui.td>
-                    </tr>
-                @endforeach
-            </x-ui.table>
-        </x-ui.section>
+        @if ($statement['expenses']->isNotEmpty())
+            <x-ui.section title="Despesas autorizadas">
+                <x-ui.table>
+                    <x-slot:head><tr><x-ui.th>Data</x-ui.th><x-ui.th>Despesa</x-ui.th><x-ui.th>Autorização</x-ui.th><x-ui.th align="right">Valor</x-ui.th></tr></x-slot:head>
+                    @foreach ($statement['expenses'] as $e)
+                        <tr><x-ui.td>{{ $e->incurred_on->format('d/m/Y') }}</x-ui.td><x-ui.td>{{ $e->description }}</x-ui.td><x-ui.td>{{ $e->authorization }}</x-ui.td><x-ui.td align="right">{{ Money::brl($e->amount_cents) }}</x-ui.td></tr>
+                    @endforeach
+                </x-ui.table>
+            </x-ui.section>
+        @endif
     @endif
 </div>

@@ -8,8 +8,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
 
 /**
- * Immutable snapshot of commercial contract rules (fee rate, debt components
- * the fee applies to, billing cycle, and approval limits).
+ * Immutable snapshot of commercial contract rules (fee rates for the
+ * administrative and the judicial stage, debt components the fee applies to,
+ * whether direct payments at the school earn a fee, billing cycle, and
+ * negotiation limits).
  *
  * All money values are stored in integer centavos and rates in basis points
  * (100 bps = 1%) to avoid floating-point rounding errors.
@@ -28,9 +30,11 @@ class ContractVersion extends Model
         'effective_to',
         'rate_type',
         'rate_bps',
+        'judicial_rate_bps',
         'fixed_fee_cents',
         'rate_tiers',
         'eligible_components',
+        'fee_on_direct_payments',
         'billing_closing_day',
         'approval_rules',
         'created_by',
@@ -44,6 +48,8 @@ class ContractVersion extends Model
             'effective_from' => 'date',
             'effective_to' => 'date',
             'rate_bps' => 'integer',
+            'judicial_rate_bps' => 'integer',
+            'fee_on_direct_payments' => 'boolean',
             'fixed_fee_cents' => 'integer',
             'rate_tiers' => 'array',
             'eligible_components' => 'array',

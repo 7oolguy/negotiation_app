@@ -14,7 +14,7 @@ use Livewire\WithPagination;
 
 /** School's debts: read-only list, always scoped to the user's schools. */
 #[Layout('components.layouts.portal')]
-#[Title('Dívidas')]
+#[Title('Casos')]
 class Index extends Component
 {
     use WithPagination;

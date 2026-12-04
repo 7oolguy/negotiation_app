@@ -12,6 +12,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -36,9 +37,18 @@ class VersionsRelationManager extends RelationManager
                         'tiered' => 'Escalonada',
                     ]),
                 TextInput::make('rate_bps')
-                    ->label('Taxa (pontos-base, 100 = 1%)')
+                    ->label('Honorários da cobrança (pontos-base, 100 = 1%)')
+                    ->helperText('Sobre o valor recebido enquanto o caso não está na etapa judicial.')
                     ->numeric()
                     ->minValue(0),
+                TextInput::make('judicial_rate_bps')
+                    ->label('Honorários na etapa judicial (pontos-base, 100 = 1%)')
+                    ->helperText('Sem valor, recebimentos de casos no judicial ficam sem honorários definidos e o mês não fecha.')
+                    ->numeric()
+                    ->minValue(0),
+                Toggle::make('fee_on_direct_payments')
+                    ->label('Cobrar honorários de pagamentos feitos direto na escola')
+                    ->default(true),
                 TextInput::make('fixed_fee_cents')
                     ->label('Valor fixo (centavos)')
                     ->numeric()
@@ -79,7 +89,10 @@ class VersionsRelationManager extends RelationManager
                     ->badge()
                     ->placeholder('-'),
                 TextColumn::make('rate_bps')
-                    ->label('Taxa (bps)')
+                    ->label('Cobrança (bps)')
+                    ->placeholder('-'),
+                TextColumn::make('judicial_rate_bps')
+                    ->label('Judicial (bps)')
                     ->placeholder('-'),
                 TextColumn::make('effective_from')
                     ->date()

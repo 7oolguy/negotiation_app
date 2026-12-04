@@ -62,7 +62,7 @@ class WebPaymentsTest extends TestCase
 
     private function record(Debt $debt, int $cents = 100000, array $extra = []): Payment
     {
-        return app(PaymentService::class)->record($debt, $cents, CarbonImmutable::yesterday(), Payment::RECEIVED_BY_SCHOOL, $this->user('collector', 'Cob '.uniqid()), $extra);
+        return app(PaymentService::class)->record($debt, $cents, CarbonImmutable::yesterday(), Payment::VIA_SCHOOL, $this->user('collector', 'Cob '.uniqid()), $extra);
     }
 
     public function test_only_finance_roles_reach_the_payments_queue(): void

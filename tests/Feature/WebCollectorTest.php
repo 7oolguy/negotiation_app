@@ -210,17 +210,17 @@ class WebCollectorTest extends TestCase
             ->call('open', 'report')
             ->set('reportAmount', '12,345')->call('reportPayment')->assertHasErrors('reportAmount')
             ->set('reportAmount', '250,00')->set('reportPaidOn', '2026-10-11')->call('reportPayment')->assertHasErrors('reportPaidOn') // future
-            ->set('reportPaidOn', '2026-10-09')->set('reportMethod', 'dinheiro')->set('reportReceivedBy', Payment::RECEIVED_BY_OFFICE)
+            ->set('reportPaidOn', '2026-10-09')->set('reportMethod', 'dinheiro')->set('reportPaidVia', Payment::VIA_COLLECTION)
             ->set('reportEvidence', UploadedFile::fake()->create('recibo.pdf', 20, 'application/pdf'))
             ->call('reportPayment')->assertHasNoErrors()->assertSee('Aguardando conferência');
 
         $payment = Payment::sole();
-        $this->assertSame([25000, Payment::STATUS_REPORTED, 'dinheiro', Payment::RECEIVED_BY_OFFICE, (int) $this->collector->id],
-            [$payment->amount_cents, $payment->status, $payment->method, $payment->received_by, (int) $payment->reported_by]);
+        $this->assertSame([25000, Payment::STATUS_REPORTED, 'dinheiro', Payment::VIA_COLLECTION, (int) $this->collector->id],
+            [$payment->amount_cents, $payment->status, $payment->method, $payment->paid_via, (int) $payment->reported_by]);
         Storage::disk('private')->assertExists($payment->evidence_path);
         $this->assertSame(0, (int) $this->debt->paymentAllocations()->sum('amount_cents'), 'a record is not money until finance confirms it');
 
-        Livewire::test(DebtShow::class, ['debt' => $this->debt])->set('tab', 'pagamentos')->assertSee('Aguardando conferência')->assertSee('Escritório');
+        Livewire::test(DebtShow::class, ['debt' => $this->debt])->set('tab', 'pagamentos')->assertSee('Aguardando conferência')->assertSee('Pela cobrança');
     }
 
     /** Regression (was DebtInfolistAmountsTest on the old Filament page): amounts show in BRL, with their breakdown. */

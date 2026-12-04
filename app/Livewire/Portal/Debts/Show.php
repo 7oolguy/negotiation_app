@@ -65,7 +65,7 @@ class Show extends Component
         }
 
         try {
-            $payments->record($this->debt, $cents, CarbonImmutable::parse($this->paidOn), Payment::RECEIVED_BY_SCHOOL, auth()->user(), array_filter([
+            $payments->record($this->debt, $cents, CarbonImmutable::parse($this->paidOn), Payment::VIA_SCHOOL, auth()->user(), array_filter([
                 'method' => $this->method ?: null,
                 'evidence_path' => $this->evidence?->store('payment-evidence', 'private'),
                 'evidence_original_name' => $this->evidence?->getClientOriginalName(),

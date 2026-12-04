@@ -14,14 +14,14 @@
 
     <x-ui.table :empty="$payments->isEmpty() ? 'Nenhum pagamento encontrado.' : null">
         <x-slot:head>
-            <tr><x-ui.th>Pago em</x-ui.th><x-ui.th>Caso</x-ui.th><x-ui.th>Escola</x-ui.th><x-ui.th>Recebido por</x-ui.th><x-ui.th>Forma</x-ui.th><x-ui.th align="right">Valor</x-ui.th><x-ui.th>Situação</x-ui.th><x-ui.th>Informado por</x-ui.th><x-ui.th></x-ui.th></tr>
+            <tr><x-ui.th>Pago em</x-ui.th><x-ui.th>Caso</x-ui.th><x-ui.th>Escola</x-ui.th><x-ui.th>Pago</x-ui.th><x-ui.th>Forma</x-ui.th><x-ui.th align="right">Valor</x-ui.th><x-ui.th>Situação</x-ui.th><x-ui.th>Informado por</x-ui.th><x-ui.th></x-ui.th></tr>
         </x-slot:head>
         @foreach ($payments as $p)
             <tr wire:key="payment-{{ $p->id }}">
                 <x-ui.td class="whitespace-nowrap">{{ $p->paid_on?->format('d/m/Y') }}</x-ui.td>
                 <x-ui.td><a class="hover:underline" href="{{ route('app.debts.show', $p->debt_id) }}">#{{ $p->debt_id }} · {{ $p->debt?->student?->name }}</a></x-ui.td>
                 <x-ui.td>{{ $p->debt?->school?->name }}</x-ui.td>
-                <x-ui.td>{{ Payment::RECEIVERS[$p->received_by] ?? $p->received_by }}</x-ui.td>
+                <x-ui.td>{{ Payment::CHANNELS[$p->paid_via] ?? $p->paid_via }}</x-ui.td>
                 <x-ui.td>{{ Payment::METHODS[$p->method] ?? '—' }}</x-ui.td>
                 <x-ui.td align="right">{{ Money::brl($p->amount_cents) }}</x-ui.td>
                 <x-ui.td>
