@@ -6,11 +6,10 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
-use Override;
 
 /**
- * Immutable snapshot of commercial contract rules (rates, attribution window,
- * PSP fee treatment, billing cycle, and approval limits).
+ * Immutable snapshot of commercial contract rules (fee rate, debt components
+ * the fee applies to, billing cycle, and approval limits).
  *
  * All money values are stored in integer centavos and rates in basis points
  * (100 bps = 1%) to avoid floating-point rounding errors.
@@ -31,9 +30,7 @@ class ContractVersion extends Model
         'rate_bps',
         'fixed_fee_cents',
         'rate_tiers',
-        'attribution_window_days',
         'eligible_components',
-        'psp_fee_treatment',
         'billing_closing_day',
         'approval_rules',
         'created_by',
@@ -49,7 +46,6 @@ class ContractVersion extends Model
             'rate_bps' => 'integer',
             'fixed_fee_cents' => 'integer',
             'rate_tiers' => 'array',
-            'attribution_window_days' => 'integer',
             'eligible_components' => 'array',
             'billing_closing_day' => 'integer',
             'approval_rules' => 'array',

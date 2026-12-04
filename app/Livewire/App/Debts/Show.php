@@ -3,15 +3,15 @@
 namespace App\Livewire\App\Debts;
 
 use App\Livewire\App\Debts\Concerns\OperatesOnDebt;
-use App\Livewire\Portal\Debts\Show as PortalDebt;
 use App\Models\CollectionAction;
 use App\Models\CollectionTask;
 use App\Models\Debt;
 use App\Models\DebtAssignment;
+use App\Models\Payment;
 use App\Models\User;
 use App\Services\DebtLifecycleService;
 use App\Services\LegalEscalationService;
-use App\Services\PaymentReconciliationService;
+use App\Services\PaymentService;
 use App\Support\MoneyInput;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -25,15 +25,15 @@ use Livewire\WithFileUploads;
 
 /**
  * Debt case page for the operations team: summary, the case actions (log a
- * contact, move status, holds, assign, schedule a task) and tabs. Agreements,
- * charges and the legal tabs are child components. Every write goes through the services.
+ * contact, move status, holds, assign, schedule a task, record a payment) and
+ * tabs. Agreements and the legal tabs are child components. Every write goes through the services.
  */
 #[Layout('components.layouts.app')]
 class Show extends Component
 {
     use OperatesOnDebt, WithFileUploads;
 
-    public const TABS = ['historico' => 'Histórico', 'tarefas' => 'Tarefas', 'acordos' => 'Acordos', 'cobrancas' => 'Cobranças', 'pagamentos' => 'Pagamentos', 'atribuicoes' => 'Atribuições'];
+    public const TABS = ['historico' => 'Histórico', 'tarefas' => 'Tarefas', 'acordos' => 'Acordos', 'pagamentos' => 'Pagamentos', 'atribuicoes' => 'Atribuições'];
 
     /** Shown (and reachable) only for the legal team: legal records are privileged. */
     public const LEGAL_TABS = ['serasa' => 'Serasa', 'notificacoes' => 'Notificações', 'judicial' => 'Judicial'];
@@ -97,12 +97,14 @@ class Show extends Component
 
     public string $taskDescription = '';
 
-    // External payment report (guardian says they paid the school directly)
+    // Payment record (checked by finance before it counts)
     public string $reportAmount = '';
 
     public string $reportPaidOn = '';
 
     public string $reportMethod = '';
+
+    public string $reportReceivedBy = Payment::RECEIVED_BY_SCHOOL;
 
     /** @var TemporaryUploadedFile|null */
     public $reportEvidence = null;
@@ -196,17 +198,18 @@ class Show extends Component
     }
 
     /**
-     * Record that the guardian says they paid the school directly. It is only a
-     * report: finance verifies it before it counts as money (same rule as the portal).
+     * Record a payment the guardian made (to the school or to the office). It
+     * is only a record: finance checks it before it counts as money.
      */
-    public function reportPayment(PaymentReconciliationService $reconciliation): void
+    public function reportPayment(PaymentService $payments): void
     {
         $this->validate([
             'reportAmount' => ['required', 'string'],
             'reportPaidOn' => ['required', 'date', 'before_or_equal:today'],
-            'reportMethod' => ['nullable', 'in:'.implode(',', array_keys(PortalDebt::METHODS))],
+            'reportMethod' => ['nullable', 'in:'.implode(',', array_keys(Payment::METHODS))],
+            'reportReceivedBy' => ['required', 'in:'.implode(',', array_keys(Payment::RECEIVERS))],
             'reportEvidence' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:5120'],
-        ], [], ['reportAmount' => 'valor', 'reportPaidOn' => 'data do pagamento', 'reportMethod' => 'forma', 'reportEvidence' => 'comprovante']);
+        ], [], ['reportAmount' => 'valor', 'reportPaidOn' => 'data do pagamento', 'reportMethod' => 'forma', 'reportReceivedBy' => 'recebido por', 'reportEvidence' => 'comprovante']);
 
         $cents = MoneyInput::toCents($this->reportAmount);
         if (! $cents) {
@@ -215,13 +218,13 @@ class Show extends Component
             return;
         }
 
-        $path = $this->reportEvidence?->store('external-payment-evidence', 'private');
+        $path = $this->reportEvidence?->store('payment-evidence', 'private');
 
-        $ok = $this->attempt(fn () => $reconciliation->reportExternalPayment($this->debt, $cents, CarbonImmutable::parse($this->reportPaidOn), $this->user(), array_filter([
-            'payment_method' => $this->reportMethod ?: null,
+        $ok = $this->attempt(fn () => $payments->record($this->debt, $cents, CarbonImmutable::parse($this->reportPaidOn), $this->reportReceivedBy, $this->user(), array_filter([
+            'method' => $this->reportMethod ?: null,
             'evidence_path' => $path,
             'evidence_original_name' => $this->reportEvidence?->getClientOriginalName(),
-        ])), 'Pagamento informado. Aguardando conferência do financeiro.', ['panel', 'reportAmount', 'reportMethod', 'reportEvidence']);
+        ])), 'Pagamento registrado. Aguardando conferência do financeiro.', ['panel', 'reportAmount', 'reportMethod', 'reportEvidence']);
 
         // A refused report must not leave an orphan receipt on the private disk.
         if (! $ok && $path) {
@@ -287,7 +290,8 @@ class Show extends Component
             'actions' => $tab === 'historico' ? $this->debt->collectionActions()->with('user')->latest('acted_at')->get() : collect(),
             'tasks' => $tab === 'tarefas' ? $this->debt->collectionTasks()->with('assignee')->orderByRaw("status = 'pending' desc")->orderBy('due_at')->get() : collect(),
             'assignments' => $tab === 'atribuicoes' ? $this->debt->assignments()->with(['collector', 'assignedBy'])->latest('assigned_at')->get() : collect(),
-            'allocations' => $tab === 'pagamentos' ? $this->debt->paymentAllocations()->with('transaction')->latest('id')->get() : collect(),
+            'payments' => $tab === 'pagamentos' ? $this->debt->payments()->with('reporter')->latest('paid_on')->latest('id')->get() : collect(),
+            'canReviewPayments' => PaymentService::isFinance($this->user()),
         ])->title($this->debt->guardian?->name ?? "Dívida #{$this->debt->id}");
     }
 }

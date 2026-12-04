@@ -15,7 +15,7 @@ use App\Models\User;
 use App\Services\AgreementService;
 use App\Services\ContractVersioningService;
 use App\Services\DebtLifecycleService;
-use App\Services\PaymentReconciliationService;
+use App\Services\PaymentService;
 use App\Services\SchoolPortalMetrics;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -123,10 +123,8 @@ class SchoolPortalTest extends TestCase
         $this->debt($this->schoolA); // untouched: 100000 open
         $this->debt($this->schoolB); // other school: never counted
 
-        $reconciliation = app(PaymentReconciliationService::class);
-        $reconciliation->verifyExternalReport(
-            $reconciliation->reportExternalPayment($paid, 30000, CarbonImmutable::yesterday(), $finance), 30000, $finance, 'Conferido.',
-        );
+        $payments = app(PaymentService::class);
+        $payments->confirm($payments->record($paid, 30000, CarbonImmutable::yesterday(), 'school', $finance), 30000, $finance, 'Conferido.');
 
         $m = app(SchoolPortalMetrics::class)->for($this->viewer);
 

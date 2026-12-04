@@ -40,9 +40,7 @@ class ContractVersioningService
                 'rate_bps',
                 'fixed_fee_cents',
                 'rate_tiers',
-                'attribution_window_days',
                 'eligible_components',
-                'psp_fee_treatment',
                 'billing_closing_day',
                 'approval_rules',
             ]);

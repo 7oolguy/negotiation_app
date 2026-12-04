@@ -13,6 +13,5 @@
     <div class="flex flex-wrap gap-3">
         <x-ui.button :href="route('portal.debts.index')">Ver dívidas</x-ui.button>
         <x-ui.button variant="secondary" :href="route('portal.statement')">Prestação de contas</x-ui.button>
-        <x-ui.button variant="secondary" :href="route('portal.invoices.index')">Faturas de comissão</x-ui.button>
     </div>
 </div>

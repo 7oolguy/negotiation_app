@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\AuthorizesSchoolStatement;
+use App\Models\Payment;
 use App\Models\School;
 use App\Services\AuditLogger;
 use App\Services\SchoolStatementService;
@@ -30,22 +31,20 @@ class SchoolStatementCsvController extends Controller
             $period = $s['period_start']->format('m/Y');
 
             fputcsv($out, ['Prestação de contas', $school->name, $period], ';');
-            fputcsv($out, ['Cobrado (Pix/boleto emitidos)', $money($s['charged_cents'])], ';');
             fputcsv($out, ['Negociado (acordos do mês)', $money($s['negotiated_cents'])], ';');
-            fputcsv($out, ['Recebido via '.config('app.name'), $money($s['received_platform_cents'])], ';');
-            fputcsv($out, ['Pago direto à escola', $money($s['received_direct_cents'])], ';');
+            fputcsv($out, ['Recebido pela escola', $money($s['received_school_cents'])], ';');
+            fputcsv($out, ['Recebido pelo escritório (a repassar)', $money($s['received_office_cents'])], ';');
             fputcsv($out, ['Total recebido', $money($s['received_cents'])], ';');
-            fputcsv($out, ['Comissão faturada', $s['commission_invoice'] ? $money($s['commission_invoice']->total_cents) : 'Mês não fechado'], ';');
             fputcsv($out, [], ';');
             fputcsv($out, ['Data', 'Aluno', 'Referência', 'Recebido por', 'Tipo', 'Valor (R$)'], ';');
 
             foreach ($s['receipts'] as $r) {
                 fputcsv($out, [
-                    CarbonImmutable::parse($r->paid_at)->format('d/m/Y'),
+                    CarbonImmutable::parse($r->paid_on)->format('d/m/Y'),
                     $r->student_name,
                     $r->external_reference,
-                    $r->source === 'external' ? 'Direto à escola' : config('app.name'),
-                    $r->type === 'refund' ? 'Estorno' : 'Pagamento',
+                    Payment::RECEIVERS[$r->received_by] ?? $r->received_by,
+                    $r->is_refund ? 'Estorno' : 'Pagamento',
                     $money((int) $r->amount_cents),
                 ], ';');
             }

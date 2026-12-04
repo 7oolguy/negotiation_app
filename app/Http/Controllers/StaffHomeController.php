@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AttributionDecision;
+use App\Models\Payment;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 
@@ -19,8 +19,8 @@ class StaffHomeController extends Controller
                 'allowed' => fn () => Gate::allows('use-collector-desk'), 'url' => fn () => route('app.desk')],
             ['label' => 'Mesa do Jurídico', 'description' => 'Decisões pendentes e prazos.',
                 'allowed' => fn () => Gate::allows('use-legal-desk'), 'url' => fn () => route('app.legal.desk')],
-            ['label' => 'Atribuição de recuperações', 'description' => 'Fila do financeiro para comissão.',
-                'allowed' => fn () => auth()->user()->can('viewAny', AttributionDecision::class), 'url' => fn () => route('app.finance.attributions')],
+            ['label' => 'Pagamentos', 'description' => 'Pagamentos informados aguardando conferência.',
+                'allowed' => fn () => auth()->user()->can('viewAny', Payment::class), 'url' => fn () => route('app.payments')],
             ['label' => 'Relatórios gerenciais', 'description' => 'Canais, recuperação, produtividade e aging.',
                 'allowed' => fn () => Gate::allows('view-manager-reports'), 'url' => fn () => route('app.reports')],
         ];

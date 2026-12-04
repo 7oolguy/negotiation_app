@@ -22,7 +22,7 @@ class ContractVersionFormTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_new_version_form_persists_attribution_window_and_billing_closing_day(): void
+    public function test_new_version_form_persists_fee_base_and_billing_closing_day(): void
     {
         $admin = User::factory()->create();
         $admin->assignRole(Role::firstOrCreate(['name' => 'super_admin']));
@@ -39,13 +39,13 @@ class ContractVersionFormTest extends TestCase
             'pageClass' => EditCommercialContract::class,
         ])
             ->callAction(TestAction::make('create')->table(), data: [
-                'attribution_window_days' => 45,
+                'eligible_components' => ['principal', 'interest'],
                 'billing_closing_day' => 10,
             ])
             ->assertHasNoFormErrors();
 
         $version = $contract->versions()->sole();
-        $this->assertSame(45, $version->attribution_window_days);
+        $this->assertSame(['principal', 'interest'], $version->eligible_components);
         $this->assertSame(10, $version->billing_closing_day);
     }
 }

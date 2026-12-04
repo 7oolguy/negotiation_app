@@ -50,7 +50,7 @@
             </x-ui.table>
         </x-ui.section>
 
-        <x-ui.section title="Produtividade por cobrador" description="Valores recuperados contam para o cobrador com atribuição ativa no momento do lançamento (visão operacional, não comissão).">
+        <x-ui.section title="Produtividade por cobrador" description="Valores recuperados contam para o cobrador com atribuição ativa no momento do lançamento (visão operacional, não honorários).">
             <x-ui.table :empty="empty($r['collectors']) ? 'Nenhuma atividade de cobradores no período.' : null">
                 <x-slot:head><tr><x-ui.th>Cobrador</x-ui.th><x-ui.th align="right">Casos ativos</x-ui.th><x-ui.th align="right">Ações</x-ui.th><x-ui.th align="right">Casos trabalhados</x-ui.th><x-ui.th align="right">Promessas</x-ui.th><x-ui.th align="right">Recuperado no período</x-ui.th></tr></x-slot:head>
                 @foreach ($r['collectors'] as $c)

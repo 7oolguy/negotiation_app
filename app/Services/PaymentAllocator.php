@@ -6,8 +6,8 @@ use App\Models\Agreement;
 use App\Models\AgreementInstallment;
 use App\Models\Debt;
 use App\Models\DebtInstallment;
+use App\Models\Payment;
 use App\Models\PaymentAllocation;
-use App\Models\PaymentTransaction;
 use Illuminate\Support\Collection;
 
 /**
@@ -16,7 +16,7 @@ use Illuminate\Support\Collection;
  *
  * Order of application for a debt:
  *   - active agreement (signed agreement / approved promise): its installments
- *     by number, starting with a specific installment when the charge names one;
+ *     by number, starting with a specific installment when the caller names one;
  *   - otherwise the original debt installments by due date;
  *   - a debt with no installments at all takes the money against its total
  *     (allocation rows with no installment), capped at what is still owed.
@@ -27,11 +27,11 @@ class PaymentAllocator
     public function __construct(private readonly DebtLifecycleService $lifecycle) {}
 
     /**
-     * Allocate up to $capCents of the transaction to one debt.
+     * Allocate up to $capCents of the payment to one debt.
      *
      * @return int cents actually allocated
      */
-    public function allocateToDebt(PaymentTransaction $transaction, Debt $debt, int $capCents, ?AgreementInstallment $preferred = null): int
+    public function allocateToDebt(Payment $payment, Debt $debt, int $capCents, ?AgreementInstallment $preferred = null): int
     {
         $agreement = $preferred?->agreement;
         if ($agreement === null || ! $this->isActive($agreement)) {
@@ -40,7 +40,7 @@ class PaymentAllocator
         }
 
         if ($agreement === null && ! $debt->installments()->exists()) {
-            return $this->allocateToDebtTotal($transaction, $debt, $capCents);
+            return $this->allocateToDebtTotal($payment, $debt, $capCents);
         }
 
         $allocated = 0;
@@ -56,7 +56,7 @@ class PaymentAllocator
             }
 
             PaymentAllocation::create([
-                'payment_transaction_id' => $transaction->getKey(),
+                'payment_id' => $payment->getKey(),
                 'debt_id' => $debt->getKey(),
                 'agreement_installment_id' => $target instanceof AgreementInstallment ? $target->getKey() : null,
                 'debt_installment_id' => $target instanceof DebtInstallment ? $target->getKey() : null,
@@ -75,7 +75,7 @@ class PaymentAllocator
     }
 
     /** Whole-debt allocation for debts imported without installments. */
-    private function allocateToDebtTotal(PaymentTransaction $transaction, Debt $debt, int $capCents): int
+    private function allocateToDebtTotal(Payment $payment, Debt $debt, int $capCents): int
     {
         // Lock the debt row: the "still owed" figure is read and written in the same transaction.
         $debt = Debt::query()->whereKey($debt->getKey())->lockForUpdate()->firstOrFail();
@@ -86,7 +86,7 @@ class PaymentAllocator
         }
 
         PaymentAllocation::create([
-            'payment_transaction_id' => $transaction->getKey(),
+            'payment_id' => $payment->getKey(),
             'debt_id' => $debt->getKey(),
             'amount_cents' => $amount,
         ]);
@@ -96,56 +96,29 @@ class PaymentAllocator
         return $amount;
     }
 
-    /**
-     * Reverse up to $amountCents of a payment for a refund: first the payment's
-     * unallocated balance, then its allocations newest-first.
-     */
-    public function reverse(PaymentTransaction $refund, PaymentTransaction $payment, int $amountCents): void
+    /** Reverse every allocation of a payment (full refund), reopening what it had settled. */
+    public function reverse(Payment $payment): void
     {
-        $remaining = $amountCents;
-
-        $fromUnallocated = min($remaining, $payment->unallocated_cents);
-        if ($fromUnallocated > 0) {
-            $payment->decrement('unallocated_cents', $fromUnallocated);
-            $remaining -= $fromUnallocated;
-        }
-
         $touchedDebts = [];
 
         $allocations = $payment->allocations()->where('amount_cents', '>', 0)->orderByDesc('id')->lockForUpdate()->get();
 
         foreach ($allocations as $allocation) {
-            if ($remaining <= 0) {
-                break;
-            }
-
-            $alreadyReversed = -1 * (int) PaymentAllocation::where('reverses_allocation_id', $allocation->getKey())->sum('amount_cents');
-            $amount = min($remaining, $allocation->amount_cents - $alreadyReversed);
-            if ($amount <= 0) {
-                continue;
-            }
-
             PaymentAllocation::create([
-                'payment_transaction_id' => $refund->getKey(),
+                'payment_id' => $payment->getKey(),
                 'debt_id' => $allocation->debt_id,
                 'agreement_installment_id' => $allocation->agreement_installment_id,
                 'debt_installment_id' => $allocation->debt_installment_id,
                 'reverses_allocation_id' => $allocation->getKey(),
-                'amount_cents' => -$amount,
+                'amount_cents' => -$allocation->amount_cents,
             ]);
 
             $target = $allocation->agreementInstallment ?? $allocation->debtInstallment;
             if ($target !== null) {
-                $this->applyToTarget($target, -$amount);
+                $this->applyToTarget($target, -$allocation->amount_cents);
             }
 
             $touchedDebts[$allocation->debt_id] = $target instanceof AgreementInstallment ? $target->agreement : null;
-            $remaining -= $amount;
-        }
-
-        // Refund larger than what is left to reverse: keep it visible for finance instead of failing silently.
-        if ($remaining > 0) {
-            $refund->update(['unallocated_cents' => $remaining]);
         }
 
         foreach ($touchedDebts as $debtId => $agreement) {

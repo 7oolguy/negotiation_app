@@ -2,11 +2,8 @@
 
 namespace App\Support;
 
-use App\Models\AttributionDecision;
-use App\Models\CommissionEntry;
-use App\Models\CommissionInvoice;
 use App\Models\Debt;
-use App\Models\ExternalPaymentReport;
+use App\Models\Payment;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 
@@ -26,11 +23,8 @@ class StaffNavigation
             ['label' => 'Dívidas', 'route' => 'app.debts.index', 'visible' => $user->can('viewAny', Debt::class), 'match' => 'app.debts.*'],
             ['label' => 'Mesa do Jurídico', 'route' => 'app.legal.desk', 'visible' => Gate::forUser($user)->allows('use-legal-desk')],
             ['label' => 'Casos judiciais', 'route' => 'app.legal.cases.index', 'visible' => Gate::forUser($user)->allows('use-legal-desk'), 'match' => 'app.legal.cases.*'],
-            // Finance roles only (model policies).
-            ['label' => 'Fila de atribuição', 'route' => 'app.finance.attributions', 'visible' => $user->can('viewAny', AttributionDecision::class), 'group' => 'Financeiro'],
-            ['label' => 'Pagamentos diretos', 'route' => 'app.finance.external-payments', 'visible' => $user->can('viewAny', ExternalPaymentReport::class), 'group' => 'Financeiro'],
-            ['label' => 'Livro de comissões', 'route' => 'app.finance.commissions', 'visible' => $user->can('viewAny', CommissionEntry::class), 'group' => 'Financeiro'],
-            ['label' => 'Faturas de comissão', 'route' => 'app.finance.invoices.index', 'visible' => $user->can('viewAny', CommissionInvoice::class), 'group' => 'Financeiro', 'match' => 'app.finance.invoices.*'],
+            // Finance roles only (PaymentPolicy).
+            ['label' => 'Pagamentos', 'route' => 'app.payments', 'visible' => $user->can('viewAny', Payment::class), 'group' => 'Financeiro'],
             ['label' => 'Relatórios gerenciais', 'route' => 'app.reports', 'visible' => Gate::forUser($user)->allows('view-manager-reports'), 'group' => 'Gestão'],
         ];
 

@@ -19,7 +19,6 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias(['area' => EnsureArea::class]);
         // Check the area before route-model binding touches the database.
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: EnsureArea::class);
-        $middleware->validateCsrfTokens(except: ['webhooks/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

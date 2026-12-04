@@ -7,7 +7,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -126,14 +125,6 @@ class Debt extends Model
         return $this->hasMany(Agreement::class);
     }
 
-    /** Charges covering this debt; pivot amount_cents is this debt's share. */
-    public function paymentCharges(): BelongsToMany
-    {
-        return $this->belongsToMany(PaymentCharge::class, 'payment_charge_items')
-            ->withPivot(['amount_cents', 'agreement_installment_id', 'position'])
-            ->withTimestamps();
-    }
-
     public function serasaRecords(): HasMany
     {
         return $this->hasMany(SerasaRecord::class);
@@ -149,9 +140,9 @@ class Debt extends Model
         return $this->hasMany(JudicialCase::class);
     }
 
-    public function externalPaymentReports(): HasMany
+    public function payments(): HasMany
     {
-        return $this->hasMany(ExternalPaymentReport::class);
+        return $this->hasMany(Payment::class);
     }
 
     /** Open balance: original installments, or the debt total minus payments against it when none exist. */
