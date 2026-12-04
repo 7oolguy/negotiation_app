@@ -98,7 +98,7 @@ class Show extends Component
 
     public string $reportMethod = '';
 
-    public string $reportReceivedBy = Payment::RECEIVED_BY_SCHOOL;
+    public string $reportPaidVia = Payment::VIA_COLLECTION;
 
     /** @var TemporaryUploadedFile|null */
     public $reportEvidence = null;
@@ -201,8 +201,8 @@ class Show extends Component
     }
 
     /**
-     * Record a payment the guardian made (to the school or to the office). It
-     * is only a record: finance checks it before it counts as money.
+     * Record a payment the guardian made (through the collection or straight
+     * at the school). It is only a record: finance checks it before it counts.
      */
     public function reportPayment(PaymentService $payments): void
     {
@@ -210,9 +210,9 @@ class Show extends Component
             'reportAmount' => ['required', 'string'],
             'reportPaidOn' => ['required', 'date', 'before_or_equal:today'],
             'reportMethod' => ['nullable', 'in:'.implode(',', array_keys(Payment::METHODS))],
-            'reportReceivedBy' => ['required', 'in:'.implode(',', array_keys(Payment::RECEIVERS))],
+            'reportPaidVia' => ['required', 'in:'.implode(',', array_keys(Payment::CHANNELS))],
             'reportEvidence' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:5120'],
-        ], [], ['reportAmount' => 'valor', 'reportPaidOn' => 'data do pagamento', 'reportMethod' => 'forma', 'reportReceivedBy' => 'recebido por', 'reportEvidence' => 'comprovante']);
+        ], [], ['reportAmount' => 'valor', 'reportPaidOn' => 'data do pagamento', 'reportMethod' => 'forma', 'reportPaidVia' => 'pago via', 'reportEvidence' => 'comprovante']);
 
         $cents = MoneyInput::toCents($this->reportAmount);
         if (! $cents) {
@@ -223,7 +223,7 @@ class Show extends Component
 
         $path = $this->reportEvidence?->store('payment-evidence', 'private');
 
-        $ok = $this->attempt(fn () => $payments->record($this->debt, $cents, CarbonImmutable::parse($this->reportPaidOn), $this->reportReceivedBy, $this->user(), array_filter([
+        $ok = $this->attempt(fn () => $payments->record($this->debt, $cents, CarbonImmutable::parse($this->reportPaidOn), $this->reportPaidVia, $this->user(), array_filter([
             'method' => $this->reportMethod ?: null,
             'evidence_path' => $path,
             'evidence_original_name' => $this->reportEvidence?->getClientOriginalName(),

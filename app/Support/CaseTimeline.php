@@ -74,7 +74,7 @@ class CaseTimeline
 
         foreach ($debt->payments()->with(['reporter', 'reviewer'])->get() as $p) {
             $amount = Money::brl($p->amount_cents);
-            $add($p->created_at, 'payment', "Pagamento registrado: {$amount} (recebido por ".mb_strtolower(Payment::RECEIVERS[$p->received_by] ?? $p->received_by).')', $p->notes, $p->reporter?->name);
+            $add($p->created_at, 'payment', "Pagamento registrado: {$amount} (".mb_strtolower(Payment::CHANNELS[$p->paid_via] ?? $p->paid_via).')', $p->notes, $p->reporter?->name);
             if ($p->reviewed_at) {
                 $add($p->reviewed_at, 'payment', $p->status === Payment::STATUS_REJECTED ? "Pagamento recusado: {$amount}" : "Pagamento confirmado: {$amount}", $p->review_notes, $p->reviewer?->name);
             }

@@ -6,7 +6,8 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Payments (flowchart module 6): recorded by hand or imported, never pulled
- * from a payment provider.
+ * from a payment provider. All money is the school's: the office never holds
+ * it, so a payment only says how it was paid, not who keeps it.
  *
  *   reported  -> confirmed | rejected   (proof alone is not confirmation)
  *   confirmed -> refunded               (authorized, with a reason)
@@ -24,7 +25,8 @@ return new class extends Migration
             $table->unsignedBigInteger('amount_cents'); // as reported; corrected on confirmation if the check found another value
             $table->date('paid_on');
             $table->string('method')->nullable(); // pix | boleto | transferencia | dinheiro | cartao | outro
-            $table->string('received_by'); // school | office: who holds the money (office must transfer it to the school)
+            $table->string('paid_via'); // collection (through the collection channel) | school (straight at the school)
+            $table->string('case_stage')->nullable(); // stage of the case when confirmed: picks the fee rate (administrative or judicial)
             $table->string('status')->default('reported'); // reported | confirmed | rejected | refunded
             $table->unsignedBigInteger('unallocated_cents')->default(0); // overpayment beyond what the debt still owed
             $table->string('evidence_path')->nullable(); // private disk

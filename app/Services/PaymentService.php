@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
  * information, record it, check it, then confirm and update the balance.
  *
  * - Anyone who can see the debt may record a payment (school users only
- *   as "received by the school"); it stays "reported" until checked.
+ *   as "paid at the school"); it stays "reported" until checked. The money
+ *   is always the school's: the office never holds it.
  * - Only finance confirms, rejects or refunds. Confirming spreads the money
  *   over installments (PaymentAllocator) and may settle the debt.
  * - A refund needs a reason and reverses the whole payment.
@@ -33,7 +34,7 @@ class PaymentService
     /**
      * @param  array{method?: ?string, evidence_path?: ?string, evidence_original_name?: ?string, notes?: ?string}  $extra
      */
-    public function record(Debt $debt, int $amountCents, CarbonImmutable $paidOn, string $receivedBy, User $reporter, array $extra = []): Payment
+    public function record(Debt $debt, int $amountCents, CarbonImmutable $paidOn, string $paidVia, User $reporter, array $extra = []): Payment
     {
         if (! $reporter->canAccessSchoolId((int) $debt->school_id)) {
             throw new DomainException('Sem acesso a esta dívida.');
@@ -44,12 +45,12 @@ class PaymentService
         if ($paidOn->isFuture()) {
             throw new DomainException('A data do pagamento não pode estar no futuro.');
         }
-        if (! array_key_exists($receivedBy, Payment::RECEIVERS)) {
-            throw new DomainException('Informe quem recebeu o pagamento.');
+        if (! array_key_exists($paidVia, Payment::CHANNELS)) {
+            throw new DomainException('Informe como o pagamento foi feito.');
         }
-        // A school only knows about money it received itself.
-        if ($reporter->isSchoolScoped() && $receivedBy !== Payment::RECEIVED_BY_SCHOOL) {
-            throw new DomainException('A escola só pode informar pagamentos recebidos por ela.');
+        // A school reports what was paid at its own counter or account.
+        if ($reporter->isSchoolScoped() && $paidVia !== Payment::VIA_SCHOOL) {
+            throw new DomainException('A escola só pode informar pagamentos feitos direto na escola.');
         }
 
         return Payment::create([
@@ -57,7 +58,7 @@ class PaymentService
             'amount_cents' => $amountCents,
             'paid_on' => $paidOn->toDateString(),
             'method' => $extra['method'] ?? null,
-            'received_by' => $receivedBy,
+            'paid_via' => $paidVia,
             'status' => Payment::STATUS_REPORTED,
             'evidence_path' => $extra['evidence_path'] ?? null,
             'evidence_original_name' => $extra['evidence_original_name'] ?? null,
@@ -82,6 +83,8 @@ class PaymentService
             $payment = $this->claim($payment, Payment::STATUS_REPORTED, [
                 'status' => Payment::STATUS_CONFIRMED,
                 'amount_cents' => $confirmedCents,
+                // The fee rate (administrative or judicial) follows the stage the case was in when the money came.
+                'case_stage' => $payment->debt->stage,
                 'reviewed_by' => $reviewer->getKey(),
                 'reviewed_at' => now(),
                 'review_notes' => $notes,

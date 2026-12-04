@@ -20,12 +20,14 @@ return new class extends Migration
 
             // Rate structure
             $table->string('rate_type')->nullable(); // e.g. percentage, fixed, tiered
-            $table->unsignedInteger('rate_bps')->nullable(); // basis points (100bps = 1%)
+            $table->unsignedInteger('rate_bps')->nullable(); // basis points (100bps = 1%): administrative collection fee
+            $table->unsignedInteger('judicial_rate_bps')->nullable(); // fee once the case is in the judicial stage; null = not defined
             $table->unsignedBigInteger('fixed_fee_cents')->nullable(); // centavos
             $table->json('rate_tiers')->nullable();
 
             // Fee base and billing rules
             $table->json('eligible_components')->nullable(); // debt components the fee applies to, e.g. ['principal', 'interest', 'fine']
+            $table->boolean('fee_on_direct_payments')->default(true); // fee also on payments made straight at the school (open term, see §3.4)
             $table->unsignedTinyInteger('billing_closing_day')->nullable(); // 1..31
             $table->json('approval_rules')->nullable(); // discount/installment limits, manual approval flags
 

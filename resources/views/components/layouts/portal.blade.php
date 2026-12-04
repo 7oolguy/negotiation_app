@@ -7,8 +7,8 @@
             <div class="flex items-center gap-6">
                 <a href="{{ route('portal.dashboard') }}" class="text-xl"><x-brand.logo /></a>
                 <nav class="flex flex-wrap gap-1" aria-label="Principal">
-                    <x-ui.nav-link :href="route('portal.dashboard')" :active="request()->routeIs('portal.dashboard')">Início</x-ui.nav-link>
-                    <x-ui.nav-link :href="route('portal.debts.index')" :active="request()->routeIs('portal.debts.*')">Dívidas</x-ui.nav-link>
+                    <x-ui.nav-link :href="route('portal.dashboard')" :active="request()->routeIs('portal.dashboard')">Resumo</x-ui.nav-link>
+                    <x-ui.nav-link :href="route('portal.debts.index')" :active="request()->routeIs('portal.debts.*')">Casos</x-ui.nav-link>
                     <x-ui.nav-link :href="route('portal.statement')" :active="request()->routeIs('portal.statement')">Prestação de contas</x-ui.nav-link>
                 </nav>
             </div>

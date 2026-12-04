@@ -10,7 +10,7 @@ use Livewire\Component;
 
 /** Portal home: open, under agreement and confirmed received, for the user's schools. */
 #[Layout('components.layouts.portal')]
-#[Title('Início')]
+#[Title('Resumo')]
 class Dashboard extends Component
 {
     public function render(): View

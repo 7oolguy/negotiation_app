@@ -49,7 +49,7 @@ class WebReportsTest extends TestCase
             CollectionAction::create(['debt_id' => $debt->id, 'user_id' => $collector->id, 'channel' => CollectionAction::CHANNEL_PHONE, 'outcome' => $outcome, 'acted_at' => '2026-10-05 09:00']);
         }
         $payment = Payment::create([
-            'debt_id' => $debt->id, 'amount_cents' => 25000, 'paid_on' => today(), 'received_by' => Payment::RECEIVED_BY_SCHOOL, 'status' => Payment::STATUS_CONFIRMED,
+            'debt_id' => $debt->id, 'amount_cents' => 25000, 'paid_on' => today(), 'paid_via' => Payment::VIA_SCHOOL, 'status' => Payment::STATUS_CONFIRMED,
         ]);
         PaymentAllocation::create(['payment_id' => $payment->id, 'debt_id' => $debt->id, 'amount_cents' => 25000]);
     }

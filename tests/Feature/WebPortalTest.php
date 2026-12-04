@@ -88,8 +88,8 @@ class WebPortalTest extends TestCase
     private function payments(): void
     {
         $service = app(PaymentService::class);
-        foreach ([[60000, Payment::RECEIVED_BY_OFFICE], [30000, Payment::RECEIVED_BY_SCHOOL]] as [$cents, $receivedBy]) {
-            $service->confirm($service->record($this->debt, $cents, CarbonImmutable::today(), $receivedBy, $this->finance), $cents, $this->finance, 'Extrato.');
+        foreach ([[60000, Payment::VIA_COLLECTION], [30000, Payment::VIA_SCHOOL]] as [$cents, $paidVia]) {
+            $service->confirm($service->record($this->debt, $cents, CarbonImmutable::today(), $paidVia, $this->finance), $cents, $this->finance, 'Extrato.');
         }
     }
 
@@ -150,8 +150,8 @@ class WebPortalTest extends TestCase
             ->call('report')->assertHasNoErrors()->assertSee('Pagamento informado');
 
         $payment = Payment::sole();
-        $this->assertSame([30000, Payment::STATUS_REPORTED, 'pix', Payment::RECEIVED_BY_SCHOOL, (int) $this->viewer->id],
-            [$payment->amount_cents, $payment->status, $payment->method, $payment->received_by, (int) $payment->reported_by]);
+        $this->assertSame([30000, Payment::STATUS_REPORTED, 'pix', Payment::VIA_SCHOOL, (int) $this->viewer->id],
+            [$payment->amount_cents, $payment->status, $payment->method, $payment->paid_via, (int) $payment->reported_by]);
         Storage::disk('private')->assertExists($payment->evidence_path);
         $this->assertSame(0, (int) $this->debt->paymentAllocations()->sum('amount_cents'), 'a record is not money until finance confirms it');
     }

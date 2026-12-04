@@ -38,9 +38,11 @@ class ContractVersioningService
                 'effective_to',
                 'rate_type',
                 'rate_bps',
+                'judicial_rate_bps',
                 'fixed_fee_cents',
                 'rate_tiers',
                 'eligible_components',
+                'fee_on_direct_payments',
                 'billing_closing_day',
                 'approval_rules',
             ]);

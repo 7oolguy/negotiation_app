@@ -10,7 +10,7 @@
 @endphp
 
 <div class="space-y-8">
-    <a href="{{ route('portal.debts.index') }}" class="text-sm text-muted hover:text-foreground">← Dívidas</a>
+    <a href="{{ route('portal.debts.index') }}" class="text-sm text-muted hover:text-foreground">← Casos</a>
 
     @if (session('status'))
         <x-ui.alert tone="success">{{ session('status') }}</x-ui.alert>
@@ -84,12 +84,12 @@
     <x-ui.section title="Pagamentos confirmados">
         <x-ui.table :empty="$payments->isEmpty() ? 'Nenhum pagamento confirmado.' : null">
             <x-slot:head>
-                <tr><x-ui.th>Pago em</x-ui.th><x-ui.th>Recebido por</x-ui.th><x-ui.th>Situação</x-ui.th><x-ui.th align="right">Valor</x-ui.th></tr>
+                <tr><x-ui.th>Pago em</x-ui.th><x-ui.th>Pago</x-ui.th><x-ui.th>Situação</x-ui.th><x-ui.th align="right">Valor</x-ui.th></tr>
             </x-slot:head>
             @foreach ($payments as $p)
                 <tr>
                     <x-ui.td>{{ $p->paid_on->format('d/m/Y') }}</x-ui.td>
-                    <x-ui.td>{{ Payment::RECEIVERS[$p->received_by] ?? $p->received_by }}</x-ui.td>
+                    <x-ui.td>{{ Payment::CHANNELS[$p->paid_via] ?? $p->paid_via }}</x-ui.td>
                     <x-ui.td><x-ui.badge :tone="$p->statusTone()">{{ Payment::STATUSES[$p->status] }}</x-ui.badge></x-ui.td>
                     <x-ui.td align="right">{{ Money::brl($p->amount_cents) }}</x-ui.td>
                 </tr>

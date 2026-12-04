@@ -12,6 +12,7 @@ use App\Livewire\App\Legal\Cases\Show as JudicialCaseShow;
 use App\Livewire\App\Painel;
 use App\Livewire\App\Payments as StaffPayments;
 use App\Livewire\App\Reports\ManagerReports;
+use App\Livewire\App\Statements as StaffStatements;
 use App\Livewire\Portal\Dashboard as PortalDashboard;
 use App\Livewire\Portal\Debts\Index as PortalDebts;
 use App\Livewire\Portal\Debts\Show as PortalDebt;
@@ -67,6 +68,7 @@ Route::middleware(['auth', 'area:staff'])->prefix('app')->name('app.')->group(fu
     Route::get('/dividas/{debt}', fn (string $debt) => redirect("/app/casos/{$debt}", 301));
 
     Route::get('/pagamentos', StaffPayments::class)->name('payments');
+    Route::get('/prestacao-de-contas', StaffStatements::class)->name('statements');
     Route::get('/relatorios', ManagerReports::class)->name('reports');
     Route::view('/conta', 'app.account')->name('account');
 });

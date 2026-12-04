@@ -16,6 +16,7 @@ use App\Services\ContractVersioningService;
 use App\Services\DebtLifecycleService;
 use App\Services\LegalEscalationService;
 use App\Services\PaymentService;
+use App\Services\SchoolStatementService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -96,7 +97,7 @@ class WebAppDemoSeeder extends Seeder
         $this->at($lastMonth, function () use ($school, $u, $lifecycle, $payments): void {
             $debt = $this->debt($school, 'DEMO-004', 'Paula Ramos', 'Lucas Ramos', 80000, $u['collector'], $u['manager']);
             $lifecycle->logAction($debt, ['channel' => CollectionAction::CHANNEL_WHATSAPP, 'outcome' => 'promise_to_pay', 'notes' => 'Prometeu quitar na semana.', 'acted_at' => now()->subDays(3)], $u['collector']);
-            $this->pay($debt, 80000, Payment::RECEIVED_BY_OFFICE, $u, $payments);
+            $this->pay($debt, 80000, Payment::VIA_COLLECTION, $u, $payments);
         });
 
         // Active case for the collector desk: contacts, a task due today, an internal note.
@@ -118,11 +119,11 @@ class WebAppDemoSeeder extends Seeder
         // Partially paid to the school this month (confirmed).
         $d3 = $this->debt($school, 'DEMO-003', 'Renata Alves', 'Pedro Alves', 120000, $u['collector2'], $u['manager']);
         $lifecycle->logAction($d3, ['channel' => CollectionAction::CHANNEL_EMAIL, 'outcome' => 'message_sent', 'acted_at' => now()->subDays(4)], $u['collector2']);
-        $this->pay($d3, 40000, Payment::RECEIVED_BY_SCHOOL, $u, $payments);
+        $this->pay($d3, 40000, Payment::VIA_SCHOOL, $u, $payments);
 
         // The school says it was paid: waits for finance to check.
         $d5 = $this->debt($school, 'DEMO-005', 'Sérgio Melo', 'Clara Melo', 60000, $u['collector2'], $u['manager']);
-        $payments->record($d5, 60000, CarbonImmutable::today()->subDays(2), Payment::RECEIVED_BY_SCHOOL, $u['school'], ['method' => 'pix']);
+        $payments->record($d5, 60000, CarbonImmutable::today()->subDays(2), Payment::VIA_SCHOOL, $u['school'], ['method' => 'pix']);
 
         // Disputed by the guardian: collection paused.
         $d6 = $this->debt($school, 'DEMO-006', 'Tiago Nunes', 'Lara Nunes', 90000, $u['collector'], $u['manager']);
@@ -144,6 +145,9 @@ class WebAppDemoSeeder extends Seeder
         $case = $legal->decideJudicialReview($legal->openJudicialReview($d9, 'Valor alto e notificação sem resposta.', $u['legal']), true, 'Documentação completa.', $u['manager']);
         $legal->addCaseEvent($case, ['type' => 'deadline', 'title' => 'Protocolar petição inicial', 'occurs_at' => now()->addDays(2)->setTime(18, 0)->toDateTimeString()], $u['legal']);
         $legal->addCaseEvent($case, ['type' => 'expense', 'title' => 'Custas iniciais', 'occurs_at' => now()->toDateTimeString(), 'amount_cents' => 35000], $u['legal']);
+        // The same court costs, reimbursed by the school on this month's statement.
+        app(SchoolStatementService::class)->addExpense($school, ['description' => 'Custas iniciais', 'amount_cents' => 35000, 'incurred_on' => today()->toDateString(),
+            'authorization' => 'Cláusula de despesas do contrato (demo)', 'debt_id' => $d9->id], $u['legal']);
 
         // Another school's debt: must never appear for escola@.
         $this->debt($otherSchool, 'DEMO-010', 'Outra Escola Resp', 'Outro Aluno', 50000, $u['collector2'], $u['manager']);
@@ -184,9 +188,9 @@ class WebAppDemoSeeder extends Seeder
      *
      * @param  array<string, User>  $u
      */
-    private function pay(Debt $debt, int $cents, string $receivedBy, array $u, PaymentService $payments): void
+    private function pay(Debt $debt, int $cents, string $paidVia, array $u, PaymentService $payments): void
     {
-        $payment = $payments->record($debt, $cents, CarbonImmutable::today(), $receivedBy, $u['collector'], ['method' => 'pix']);
+        $payment = $payments->record($debt, $cents, CarbonImmutable::today(), $paidVia, $u['collector'], ['method' => 'pix']);
         $payments->confirm($payment, $cents, $u['finance'], 'Conferido no extrato.');
     }
 

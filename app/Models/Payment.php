@@ -31,19 +31,24 @@ class Payment extends Model
         self::STATUS_REFUNDED => 'Estornado',
     ];
 
-    public const RECEIVED_BY_SCHOOL = 'school';
+    /*
+     * How the guardian paid. The money is always the school's (the office
+     * never holds it); a direct payment at the school may or may not earn a
+     * fee, depending on the contract (fee_on_direct_payments).
+     */
+    public const VIA_COLLECTION = 'collection';
 
-    public const RECEIVED_BY_OFFICE = 'office';
+    public const VIA_SCHOOL = 'school';
 
-    public const RECEIVERS = [
-        self::RECEIVED_BY_SCHOOL => 'Escola',
-        self::RECEIVED_BY_OFFICE => 'Escritório',
+    public const CHANNELS = [
+        self::VIA_COLLECTION => 'Pela cobrança',
+        self::VIA_SCHOOL => 'Direto na escola',
     ];
 
     public const METHODS = ['pix' => 'Pix', 'boleto' => 'Boleto', 'transferencia' => 'Transferência', 'dinheiro' => 'Dinheiro', 'cartao' => 'Cartão', 'outro' => 'Outro'];
 
     protected $fillable = [
-        'debt_id', 'amount_cents', 'paid_on', 'method', 'received_by', 'status', 'unallocated_cents',
+        'debt_id', 'amount_cents', 'paid_on', 'method', 'paid_via', 'case_stage', 'status', 'unallocated_cents',
         'evidence_path', 'evidence_original_name', 'notes', 'reported_by',
         'reviewed_by', 'reviewed_at', 'review_notes', 'refunded_by', 'refunded_at', 'refund_reason',
     ];

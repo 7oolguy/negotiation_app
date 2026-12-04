@@ -56,7 +56,7 @@ class Phase11AuthorizationMatrixTest extends TestCase
             'original_interest_cents' => 0, 'original_fine_cents' => 0, 'original_correction_cents' => 0,
             'negotiated_total_cents' => 100000, 'first_due_date' => '2026-12-01', 'acceptance_evidence_path' => $file('agreement-evidence/a.pdf'),
         ]);
-        $payment = Payment::create(['debt_id' => $debt->id, 'amount_cents' => 1000, 'paid_on' => '2026-11-01', 'received_by' => 'school', 'status' => 'reported', 'evidence_path' => $file('payment-evidence/r.pdf')]);
+        $payment = Payment::create(['debt_id' => $debt->id, 'amount_cents' => 1000, 'paid_on' => '2026-11-01', 'paid_via' => 'school', 'status' => 'reported', 'evidence_path' => $file('payment-evidence/r.pdf')]);
         $serasa = SerasaRecord::create(['debt_id' => $debt->id, 'status' => 'pending_review', 'evidence_path' => $file('legal/serasa/s.pdf')]);
         $notice = ExtrajudicialNotice::create(['debt_id' => $debt->id, 'status' => 'sent', 'document_checklist' => [], 'notice_path' => $file('legal/notices/n.pdf')]);
 

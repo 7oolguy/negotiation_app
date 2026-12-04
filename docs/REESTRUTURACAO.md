@@ -1,6 +1,6 @@
 # Reestruturação: voltar ao fluxograma
 
-> Status: aprovada em 2026-12-04. Fases 1 a 4 concluídas (ver §9).
+> Status: aprovada em 2026-12-04. Fases 1 a 5 concluídas (ver §9).
 > Spec de referência: [`docs/fluxo.md`](fluxo.md) (fluxograma original). Onde este arquivo e
 > `BOMTRATO_AGENT_CONTEXT.md` divergirem, vale o fluxograma.
 
@@ -106,7 +106,19 @@ Prestação de contas (com honorários do mês). Continua somente leitura, excet
    visões (minha carteira, sem responsável, suspensos, todos). Saíram Mesa do Cobrador, Mesa do Jurídico, Casos judiciais
    e a tela inicial de cartões; os endereços antigos redirecionam. O detalhe do processo judicial
    (`/app/juridico/casos/{id}`) continua, aberto pela aba Judicial do caso.
-5. **Prestação de contas:** honorários, despesas, repasses, fechamento; portal atualizado.
+5. ✅ **Prestação de contas:** decisões de 2026-12-04:
+   - **O escritório nunca guarda dinheiro.** Todo pagamento é da escola; `payments.paid_via` diz só como foi pago
+     (pela cobrança | direto na escola). Não há repasses.
+   - A escola deve ao escritório: honorários + despesas autorizadas (`expenses`).
+   - Honorários = taxa × valor recebido no mês (líquido de estornos). Duas taxas por versão de contrato:
+     `rate_bps` (cobrança) e `judicial_rate_bps` (caso na etapa judicial quando o pagamento foi confirmado,
+     guardado em `payments.case_stage`).
+   - Pagamento direto na escola gera honorários conforme `fee_on_direct_payments` (padrão: sim; termo em aberto).
+   - Só honorários percentuais. Contrato ausente, tipo fixo/escalonado, taxa faltando ou base limitada
+     (`eligible_components` parcial) deixam o recebimento sem honorários e o mês não fecha.
+   - Fechar o mês (`statements`) congela totais, linhas e despesas; só meses passados, só o financeiro.
+   - Telas: `/app/prestacao-de-contas` (financeiro e jurídico registram despesas; financeiro fecha) e portal com honorários.
+     Portal: menus Resumo · Casos · Prestação de contas.
 6. **Escritório, relatórios, import/export de pagamentos.**
 
 Cada fase é um commit (ou mais) em `develop`, com testes.

@@ -66,9 +66,9 @@ class PaymentServiceTest extends TestCase
         return $debt;
     }
 
-    private function record(Debt $debt, int $cents, string $receivedBy = Payment::RECEIVED_BY_OFFICE): Payment
+    private function record(Debt $debt, int $cents, string $paidVia = Payment::VIA_COLLECTION): Payment
     {
-        return $this->payments->record($debt, $cents, CarbonImmutable::today(), $receivedBy, $this->user('collector'));
+        return $this->payments->record($debt, $cents, CarbonImmutable::today(), $paidVia, $this->user('collector'));
     }
 
     public function test_a_recorded_payment_is_not_money_until_finance_confirms_it(): void
@@ -134,14 +134,14 @@ class PaymentServiceTest extends TestCase
         $debt = $this->debt();
         $schoolUser = $this->user('school_viewer', $this->school);
 
-        $this->assertRefused(fn () => $this->payments->record($debt, 0, CarbonImmutable::today(), Payment::RECEIVED_BY_SCHOOL, $schoolUser));
-        $this->assertRefused(fn () => $this->payments->record($debt, 100, CarbonImmutable::tomorrow(), Payment::RECEIVED_BY_SCHOOL, $schoolUser));
+        $this->assertRefused(fn () => $this->payments->record($debt, 0, CarbonImmutable::today(), Payment::VIA_SCHOOL, $schoolUser));
+        $this->assertRefused(fn () => $this->payments->record($debt, 100, CarbonImmutable::tomorrow(), Payment::VIA_SCHOOL, $schoolUser));
         // A school only reports money it received itself.
-        $this->assertRefused(fn () => $this->payments->record($debt, 100, CarbonImmutable::today(), Payment::RECEIVED_BY_OFFICE, $schoolUser));
+        $this->assertRefused(fn () => $this->payments->record($debt, 100, CarbonImmutable::today(), Payment::VIA_COLLECTION, $schoolUser));
         // Another school's user cannot touch this debt.
-        $this->assertRefused(fn () => $this->payments->record($debt, 100, CarbonImmutable::today(), Payment::RECEIVED_BY_SCHOOL, $this->user('school_viewer', School::factory()->create())));
+        $this->assertRefused(fn () => $this->payments->record($debt, 100, CarbonImmutable::today(), Payment::VIA_SCHOOL, $this->user('school_viewer', School::factory()->create())));
 
-        $this->assertSame(Payment::STATUS_REPORTED, $this->payments->record($debt, 100, CarbonImmutable::today(), Payment::RECEIVED_BY_SCHOOL, $schoolUser)->status);
+        $this->assertSame(Payment::STATUS_REPORTED, $this->payments->record($debt, 100, CarbonImmutable::today(), Payment::VIA_SCHOOL, $schoolUser)->status);
     }
 
     public function test_two_reviewers_confirming_at_once_count_the_payment_once(): void
