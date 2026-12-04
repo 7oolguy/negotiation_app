@@ -22,11 +22,14 @@ class Index extends Component
     #[Url(as: 'q')]
     public string $search = '';
 
-    #[Url]
-    public string $status = '';
+    #[Url(as: 'etapa')]
+    public string $stage = '';
 
-    /** '' all | 'sim' with active assignment | 'nao' without. */
-    #[Url(as: 'atribuida')]
+    #[Url(as: 'situacao')]
+    public string $situation = '';
+
+    /** '' all | 'sim' with a responsible collector | 'nao' without. */
+    #[Url(as: 'responsavel')]
     public string $assigned = '';
 
     public function boot(): void
@@ -43,12 +46,13 @@ class Index extends Component
     {
         $debts = Debt::query()
             ->forUser(auth()->user())
-            ->with(['school', 'student', 'guardian', 'activeAssignment.collector'])
+            ->with(['school', 'student', 'guardian', 'activeAssignment.collector', 'agreements'])
             ->when($this->search !== '', fn (Builder $q) => $q->where(fn (Builder $q) => $q
                 ->where('external_reference', 'like', "%{$this->search}%")
                 ->orWhereHas('student', fn (Builder $s) => $s->where('name', 'like', "%{$this->search}%"))
                 ->orWhereHas('guardian', fn (Builder $g) => $g->where('name', 'like', "%{$this->search}%")->orWhere('document', 'like', '%'.preg_replace('/\D/', '', $this->search).'%'))))
-            ->when(array_key_exists($this->status, Debt::STATUSES), fn (Builder $q) => $q->where('status', $this->status))
+            ->when(array_key_exists($this->stage, Debt::STAGES), fn (Builder $q) => $q->where('stage', $this->stage))
+            ->when(array_key_exists($this->situation, Debt::SITUATIONS), fn (Builder $q) => $q->where('situation', $this->situation))
             ->when($this->assigned === 'sim', fn (Builder $q) => $q->whereHas('activeAssignment'))
             ->when($this->assigned === 'nao', fn (Builder $q) => $q->whereDoesntHave('activeAssignment'))
             ->latest()

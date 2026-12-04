@@ -30,8 +30,6 @@
     "Id": "ID",
     "Interest cents": "Juros",
     "Is active": "Ativo",
-    "Is disputed": "Contestada",
-    "Is suspended": "Suspensa",
     "Legal entity": "Mantenedora",
     "Legal entity id": "Mantenedora",
     "Legal name": "Razão social",
@@ -54,9 +52,10 @@
     "Student id": "Aluno",
     "Students": "Alunos",
     "Trade name": "Nome fantasia",
-    "Under payment verification": "Pagamento em verificação",
     "Updated at": "Atualizado em",
     "Website": "Site",
     "Whatsapp": "WhatsApp",
-    "Zip code": "CEP"
+    "Zip code": "CEP",
+    "Stage": "Etapa",
+    "Situation": "Situação"
 }

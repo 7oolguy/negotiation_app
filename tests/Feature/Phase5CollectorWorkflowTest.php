@@ -57,7 +57,7 @@ class Phase5CollectorWorkflowTest extends TestCase
             'interest_cents' => 5000,
             'fine_cents' => 4000,
             'correction_cents' => 0,
-            'status' => Debt::STATUS_ACTIVE_COLLECTION,
+            'stage' => Debt::STAGE_COLLECTION,
             ...$overrides,
         ]);
     }
@@ -239,12 +239,13 @@ class Phase5CollectorWorkflowTest extends TestCase
     public function test_collector_desk_portfolio_todays_tasks_and_contact_log_respect_disputed_pause(): void
     {
         $school = School::factory()->create();
-        $debtActive = $this->createDebtForSchool($school, ['status' => Debt::STATUS_ACTIVE_COLLECTION]);
+        $debtActive = $this->createDebtForSchool($school, ['stage' => Debt::STAGE_COLLECTION]);
         $debtDisputed = $this->createDebtForSchool($school, [
-            'status' => Debt::STATUS_ACTIVE_COLLECTION,
-            'is_disputed' => true,
+            'stage' => Debt::STAGE_COLLECTION,
+            'situation' => Debt::SITUATION_SUSPENDED,
+            'suspension_reason' => 'disputed',
         ]);
-        $debtOtherCollector = $this->createDebtForSchool($school, ['status' => Debt::STATUS_ACTIVE_COLLECTION]);
+        $debtOtherCollector = $this->createDebtForSchool($school, ['stage' => Debt::STAGE_COLLECTION]);
 
         $manager = $this->createUserWithRole('manager', ['ViewAny:Debt', 'View:Debt', 'Update:Debt']);
         $collector1 = $this->createUserWithRole('collector', ['ViewAny:Debt', 'View:Debt']);
@@ -318,10 +319,10 @@ class Phase5CollectorWorkflowTest extends TestCase
         $this->assertSame($collector1->id, $todayTask->completed_by);
     }
 
-    public function test_case_page_actions_transition_status_and_assign_collector(): void
+    public function test_case_page_verifies_the_debt_and_sets_the_responsible(): void
     {
         $school = School::factory()->create();
-        $debt = $this->createDebtForSchool($school, ['status' => Debt::STATUS_IMPORTED]);
+        $debt = $this->createDebtForSchool($school, ['stage' => Debt::STAGE_VERIFICATION]);
 
         $admin = $this->createUserWithRole('super_admin', ['ViewAny:Debt', 'View:Debt', 'Update:Debt']);
         $collector = $this->createUserWithRole('collector', ['ViewAny:Debt', 'View:Debt']);
@@ -334,17 +335,18 @@ class Phase5CollectorWorkflowTest extends TestCase
 
         Livewire::test(DebtShow::class, ['debt' => $debt])
             ->assertOk()
-            ->call('open', 'status')
-            ->set('targetStatus', Debt::STATUS_PENDING_VERIFICATION)->set('statusReason', 'Enviado para conferência documental')
-            ->call('moveStatus')
-            ->assertHasNoErrors()->assertSee('Status atualizado.')
+            ->assertSee('Conferir e liberar para cobrança') // the next step while in conferência
+            ->call('open', 'verify')->set('reason', 'Valores conferidos com a escola')
+            ->call('verify')
+            ->assertHasNoErrors()->assertSee('Dívida conferida: liberada para cobrança.')
+            ->assertSee('Registrar contato')
             ->call('open', 'assign')
             ->set('collectorId', (string) $collector->id)->set('assignNotes', 'Carteira inicial')
             ->call('assign')
-            ->assertHasNoErrors()->assertSee('Cobrador atribuído.');
+            ->assertHasNoErrors()->assertSee('Responsável definido.');
 
         $debt->refresh();
-        $this->assertSame(Debt::STATUS_PENDING_VERIFICATION, $debt->status);
+        $this->assertSame(Debt::STAGE_COLLECTION, $debt->stage);
         $this->assertSame($collector->id, $debt->activeAssignment()->value('collector_id'));
     }
 }

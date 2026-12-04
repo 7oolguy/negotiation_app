@@ -54,7 +54,7 @@ class SchoolPortalStatementsTest extends TestCase
             'guardian_id' => Guardian::create(['school_id' => $this->schoolA->id, 'name' => 'Resp', 'document' => '12345678901', 'document_type' => 'cpf'])->id,
             'external_reference' => 'ERP-77',
             'principal_cents' => 100000,
-            'status' => Debt::STATUS_ACTIVE_COLLECTION,
+            'stage' => Debt::STAGE_COLLECTION,
         ]);
         $this->debt->installments()->create(['installment_number' => 1, 'due_date' => now()->subMonth(), 'principal_cents' => 100000]);
     }

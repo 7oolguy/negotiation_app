@@ -162,7 +162,7 @@ class DebtImportService
                         'interest_cents' => $interestCents,
                         'fine_cents' => $fineCents,
                         'correction_cents' => $correctionCents,
-                        'status' => 'imported',
+                        'stage' => Debt::STAGE_VERIFICATION, // imported debts wait for conferência
                     ]);
 
                     $debt->installments()->create([

@@ -59,7 +59,7 @@ class PaymentServiceTest extends TestCase
             'student_id' => Student::create(['school_id' => $this->school->id, 'name' => 'Aluno', 'enrollment_code' => uniqid('RA-'), 'status' => 'active'])->id,
             'guardian_id' => Guardian::create(['school_id' => $this->school->id, 'name' => 'Resp', 'document' => (string) random_int(10000000000, 99999999999), 'document_type' => 'cpf'])->id,
             'principal_cents' => $cents,
-            'status' => Debt::STATUS_ACTIVE_COLLECTION,
+            'stage' => Debt::STAGE_COLLECTION,
         ]);
         $debt->installments()->create(['installment_number' => 1, 'due_date' => now()->subMonth(), 'principal_cents' => $cents]);
 
@@ -91,13 +91,13 @@ class PaymentServiceTest extends TestCase
         $debt = $this->debt();
         $payment = $this->payments->confirm($this->record($debt, 100000), 100000, $this->finance, 'Conferido.');
 
-        $this->assertSame(Debt::STATUS_SETTLED, $debt->refresh()->status);
+        $this->assertSame(Debt::SITUATION_SETTLED, $debt->refresh()->situation);
 
         $this->payments->refund($payment, $this->finance, 'Cheque devolvido.');
 
         $this->assertSame(Payment::STATUS_REFUNDED, $payment->refresh()->status);
         $this->assertSame(0, (int) PaymentAllocation::sum('amount_cents'));
-        $this->assertSame(Debt::STATUS_ACTIVE_COLLECTION, $debt->refresh()->status);
+        $this->assertSame(Debt::SITUATION_OPEN, $debt->refresh()->situation);
         $this->assertSame(100000, $debt->remainingCents());
     }
 

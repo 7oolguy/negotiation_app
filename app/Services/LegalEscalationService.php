@@ -20,9 +20,11 @@ use Illuminate\Support\Facades\DB;
  * Rules enforced here (the UI only calls these methods):
  * - Only legal-team roles operate; approvals need an approver role and a
  *   different person from the requester (separation of duties).
- * - No escalation step on a debt that is closed or has a hold (dispute,
- *   suspension, payment under verification): "a contested debt is not
- *   pursued without investigation".
+ * - No escalation step on a case that is finished, suspended (dispute or
+ *   payment under check: "a contested debt is not pursued without
+ *   investigation") or not yet past conferência.
+ * - Starting a step brings the case's stage up to it (never back):
+ *   Serasa request/skip -> serasa, notice -> extrajudicial, review -> judicial.
  * - Judicial review and court filing are separate stages.
  * - Every transition is audited.
  *
@@ -32,7 +34,7 @@ use Illuminate\Support\Facades\DB;
  */
 class LegalEscalationService
 {
-    private const CLOSED_DEBT_STATUSES = [Debt::STATUS_SETTLED, Debt::STATUS_WRITTEN_OFF];
+    public function __construct(private readonly DebtLifecycleService $lifecycle) {}
 
     // ---- Serasa -------------------------------------------------------
 
@@ -45,6 +47,8 @@ class LegalEscalationService
         if ($debt->serasaRecords()->open()->exists()) {
             throw new DomainException('Já existe um registro Serasa em aberto para esta dívida.');
         }
+
+        $this->lifecycle->reachStage($debt, Debt::STAGE_SERASA, $actor, 'Análise de negativação solicitada.');
 
         return $this->persist(SerasaRecord::create([
             'debt_id' => $debt->getKey(),
@@ -60,11 +64,14 @@ class LegalEscalationService
     public function skipSerasa(Debt $debt, string $justification, User $actor): SerasaRecord
     {
         $this->assertLegal($actor);
+        $this->assertPursuable($debt);
         $this->assertRequired($justification, 'Informe a justificativa para não negativar.');
 
         if ($debt->serasaRecords()->open()->exists()) {
             throw new DomainException('Já existe um registro Serasa em aberto para esta dívida.');
         }
+
+        $this->lifecycle->reachStage($debt, Debt::STAGE_SERASA, $actor, 'Serasa avaliada e dispensada.');
 
         return $this->persist(SerasaRecord::create([
             'debt_id' => $debt->getKey(),
@@ -133,9 +140,8 @@ class LegalEscalationService
     {
         $this->assertLegal($actor);
 
-        if (in_array($debt->status, self::CLOSED_DEBT_STATUSES, true)) {
-            throw new DomainException('Esta dívida está encerrada.');
-        }
+        $this->assertPursuable($debt);
+        $this->lifecycle->reachStage($debt, Debt::STAGE_EXTRAJUDICIAL, $actor, 'Notificação extrajudicial em preparo.');
 
         return $this->persist(ExtrajudicialNotice::create([
             'debt_id' => $debt->getKey(),
@@ -257,6 +263,8 @@ class LegalEscalationService
         if ($debt->judicialCases()->open()->exists()) {
             throw new DomainException('Já existe um caso judicial em aberto para esta dívida.');
         }
+
+        $this->lifecycle->reachStage($debt, Debt::STAGE_JUDICIAL, $actor, 'Análise judicial aberta.');
 
         return $this->persist(JudicialCase::create([
             'debt_id' => $debt->getKey(),
@@ -420,12 +428,16 @@ class LegalEscalationService
 
     private function assertPursuable(Debt $debt): void
     {
-        if (in_array($debt->status, self::CLOSED_DEBT_STATUSES, true)) {
+        if ($debt->isFinished()) {
             throw new DomainException('Esta dívida está encerrada.');
         }
 
-        if ($debt->isCollectionPaused()) {
-            throw new DomainException('Cobrança pausada nesta dívida (contestação, suspensão ou pagamento em verificação). Resolva a retenção antes de escalar.');
+        if ($debt->isSuspended()) {
+            throw new DomainException('Cobrança suspensa nesta dívida (contestação ou pagamento em conferência). Retome o caso antes de escalar.');
+        }
+
+        if ($debt->stage === Debt::STAGE_VERIFICATION) {
+            throw new DomainException('Confira a dívida antes de escalar.');
         }
     }
 

@@ -7,8 +7,9 @@
 <div class="space-y-4">
     <div class="flex flex-wrap items-end gap-3">
         <div class="w-full sm:w-80"><x-ui.input name="search" label="Buscar" placeholder="Aluno, responsável, CPF ou referência" wire:model.live.debounce.300ms="search" /></div>
-        <div class="w-full sm:w-56"><x-ui.select name="status" label="Status" :options="Debt::STATUSES" placeholder="Todos" wire:model.live="status" /></div>
-        <div class="w-full sm:w-48"><x-ui.select name="assigned" label="Atribuição" :options="['sim' => 'Com cobrador', 'nao' => 'Sem cobrador']" placeholder="Todas" wire:model.live="assigned" /></div>
+        <div class="w-full sm:w-48"><x-ui.select name="stage" label="Etapa" :options="Debt::STAGES" placeholder="Todas" wire:model.live="stage" /></div>
+        <div class="w-full sm:w-48"><x-ui.select name="situation" label="Situação" :options="Debt::SITUATIONS" placeholder="Todas" wire:model.live="situation" /></div>
+        <div class="w-full sm:w-48"><x-ui.select name="assigned" label="Responsável" :options="['sim' => 'Com responsável', 'nao' => 'Sem responsável']" placeholder="Todos" wire:model.live="assigned" /></div>
     </div>
 
     <x-ui.table :empty="$debts->isEmpty() ? 'Nenhuma dívida encontrada.' : null">
@@ -24,8 +25,7 @@
                 <x-ui.td>{{ $debt->school?->name }}</x-ui.td>
                 <x-ui.td>{{ $debt->activeAssignment?->collector?->name ?? '—' }}</x-ui.td>
                 <x-ui.td>
-                    <x-ui.badge :tone="DebtPresenter::statusTone($debt->status)">{{ DebtPresenter::statusLabel($debt->status) }}</x-ui.badge>
-                    @if ($hold = DebtPresenter::holdLabel($debt)) <p class="mt-1 text-xs text-warning">{{ $hold }}</p> @endif
+                    <x-ui.case-badges :debt="$debt" />
                 </x-ui.td>
                 <x-ui.td align="right">{{ Money::brl($debt->totalAmountCents()) }}</x-ui.td>
             </tr>

@@ -49,7 +49,7 @@ class PanelAccessTest extends TestCase
             'student_id' => Student::create(['school_id' => $school->id, 'name' => 'Aluno', 'enrollment_code' => fake()->unique()->numerify('RA-###'), 'status' => 'active'])->id,
             'guardian_id' => Guardian::create(['school_id' => $school->id, 'name' => 'Resp', 'document' => fake()->unique()->numerify('###########'), 'document_type' => 'cpf'])->id,
             'principal_cents' => 1000,
-            'status' => Debt::STATUS_ACTIVE_COLLECTION,
+            'stage' => Debt::STAGE_COLLECTION,
         ]);
     }
 

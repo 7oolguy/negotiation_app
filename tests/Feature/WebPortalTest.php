@@ -77,7 +77,7 @@ class WebPortalTest extends TestCase
             'guardian_id' => Guardian::create(['school_id' => $school->id, 'name' => "Resp {$student}", 'document' => (string) random_int(10000000000, 99999999999), 'document_type' => 'cpf'])->id,
             'external_reference' => $reference,
             'principal_cents' => 100000,
-            'status' => Debt::STATUS_ACTIVE_COLLECTION,
+            'stage' => Debt::STAGE_COLLECTION,
         ]);
         $debt->installments()->create(['installment_number' => 1, 'due_date' => now()->subMonth(), 'principal_cents' => 100000]);
 
@@ -119,11 +119,11 @@ class WebPortalTest extends TestCase
         $this->get('/portal/dividas')->assertOk()->assertSee('Aluno Gama')->assertDontSee('Aluno Delta');
 
         $second = $this->debt($this->schoolA, 'Aluno Sigma', 'ERP-88');
-        $second->update(['status' => Debt::STATUS_SETTLED]);
+        $second->update(['situation' => Debt::SITUATION_SETTLED]);
 
         Livewire::test(DebtsIndex::class)
             ->set('search', 'Sigma')->assertSee('Aluno Sigma')->assertDontSee('Aluno Gama')
-            ->set('search', '')->set('status', Debt::STATUS_SETTLED)->assertSee('Aluno Sigma')->assertDontSee('Aluno Gama')
+            ->set('search', '')->set('status', 'paid')->assertSee('Aluno Sigma')->assertDontSee('Aluno Gama')
             ->set('status', 'bogus')->assertSee('Aluno Gama'); // unknown status from the URL is ignored
     }
 

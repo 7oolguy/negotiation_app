@@ -4,33 +4,70 @@ namespace App\Support;
 
 use App\Models\Debt;
 
-/** Display rules for a debt shared by web-app screens (labels, badge tone, holds). */
+/** Display rules for a case shared by web-app screens (labels and badge tones). */
 class DebtPresenter
 {
-    public static function statusLabel(string $status): string
+    public const NEGOTIATION_LABELS = ['negotiating' => 'Em negociação', 'agreed' => 'Em acordo'];
+
+    /**
+     * Status badges for staff: the situation when the case is not moving,
+     * otherwise its stage, plus the negotiation state when there is one.
+     *
+     * @return list<array{label: string, tone: string}>
+     */
+    public static function badges(Debt $debt): array
     {
-        return Debt::STATUSES[$status] ?? $status;
+        $badges = [match ($debt->situation) {
+            Debt::SITUATION_SETTLED => ['label' => 'Quitado', 'tone' => 'success'],
+            Debt::SITUATION_CLOSED => ['label' => 'Encerrado', 'tone' => 'neutral'],
+            Debt::SITUATION_SUSPENDED => ['label' => 'Suspenso', 'tone' => 'warning'],
+            default => ['label' => Debt::STAGES[$debt->stage] ?? $debt->stage, 'tone' => 'neutral'],
+        }];
+
+        if (! $debt->isFinished() && ($negotiation = $debt->negotiationState())) {
+            $badges[] = ['label' => self::NEGOTIATION_LABELS[$negotiation], 'tone' => $negotiation === 'agreed' ? 'success' : 'neutral'];
+        }
+
+        return $badges;
     }
 
-    public static function statusTone(string $status): string
+    /** "Contestado pelo responsável" while suspended, else null. */
+    public static function suspensionLabel(Debt $debt): ?string
     {
-        return match ($status) {
-            Debt::STATUS_SETTLED => 'success',
-            Debt::STATUS_WRITTEN_OFF => 'neutral',
-            Debt::STATUS_AGREED, Debt::STATUS_NEGOTIATING => 'neutral',
-            default => 'warning',
+        return $debt->isSuspended() ? (Debt::SUSPENSION_REASONS[$debt->suspension_reason] ?? 'Motivo não informado') : null;
+    }
+
+    /** Plain labels the school sees: no internal stages, only what matters to it. */
+    public const PORTAL_LABELS = [
+        'checking' => 'Em conferência',
+        'collecting' => 'Em cobrança',
+        'agreed' => 'Em acordo',
+        'legal' => 'Jurídico',
+        'paid' => 'Pago',
+        'closed' => 'Encerrado',
+    ];
+
+    /** @return array{key: string, label: string, tone: string} */
+    public static function portalStatus(Debt $debt): array
+    {
+        $key = match (true) {
+            $debt->situation === Debt::SITUATION_SETTLED => 'paid',
+            $debt->situation === Debt::SITUATION_CLOSED => 'closed',
+            // Suspension means a check with the school, same as the initial conferência.
+            $debt->isSuspended(), $debt->stage === Debt::STAGE_VERIFICATION => 'checking',
+            $debt->negotiationState() === 'agreed' => 'agreed',
+            Debt::stageIndex($debt->stage) >= Debt::stageIndex(Debt::STAGE_SERASA) => 'legal',
+            default => 'collecting',
         };
-    }
 
-    /** "Cobrança pausada: contestada, ..." or null when no hold is active. */
-    public static function holdLabel(Debt $debt): ?string
-    {
-        $holds = array_filter([
-            $debt->is_disputed ? 'contestada' : null,
-            $debt->is_suspended ? 'suspensa' : null,
-            $debt->under_payment_verification ? 'pagamento em verificação' : null,
-        ]);
-
-        return $holds === [] ? null : 'Cobrança pausada: '.implode(', ', $holds);
+        return [
+            'key' => $key,
+            'label' => self::PORTAL_LABELS[$key],
+            'tone' => match ($key) {
+                'paid' => 'success',
+                'checking' => 'warning',
+                default => 'neutral',
+            },
+        ];
     }
 }

@@ -1,6 +1,6 @@
 # Reestruturação: voltar ao fluxograma
 
-> Status: aprovada em 2026-12-04. Fases 1 e 2 concluídas (ver §9).
+> Status: aprovada em 2026-12-04. Fases 1, 2 e 3 concluídas (ver §9).
 > Spec de referência: [`docs/fluxo.md`](fluxo.md) (fluxograma original). Onde este arquivo e
 > `BOMTRATO_AGENT_CONTEXT.md` divergirem, vale o fluxograma.
 
@@ -29,7 +29,7 @@ Serasa, notificações extrajudiciais, casos judiciais, relatórios, backup.
 
 ## 4. Modelo do caso
 
-O caso continua sendo a `debt`. Dois campos com papéis que não se sobrepõem:
+O caso continua sendo a `debt`. Dois campos com papéis que não se sobrepõem (implementado: `stage`, `situation`):
 
 - **`etapa`** — onde o caso está na linha do fluxograma. Só avança (ou volta para `conferencia` em contestação):
   `conferencia` → `cobranca` → `serasa` → `extrajudicial` → `judicial`
@@ -93,7 +93,14 @@ Prestação de contas (com honorários do mês). Continua somente leitura, excet
 1. ✅ **Corte:** removida a seção 2 (código, rotas, nav, testes, tabelas).
 2. ✅ **Pagamentos simples:** tabela `payments`, `PaymentService`, fila `/app/pagamentos`, registro no caso e no portal.
    Feitas juntas: sem `payments` o corte deixaria saldo, portal e relatórios sem recebimentos. Importação de pagamentos fica para a fase 6.
-3. **Caso:** `etapa` + `situacao`, migração dos dados, página do caso nova.
+3. ✅ **Caso:** `stage` + `situation` (+ `suspension_reason`), `DebtLifecycleService` reescrito, página do caso com
+   barra de etapas, "próximo passo", menu "Mais ações" e linha do tempo única (`CaseTimeline`).
+   Decisões tomadas na implementação:
+   - Suspender **mantém a etapa** (não volta para conferência); retomar devolve o caso ao mesmo ponto.
+   - Etapas jurídicas avançam sozinhas quando o jurídico inicia o passo (pedir/dispensar Serasa, notificação, análise judicial).
+   - "Em acordo" = acordo formal assinado; promessa aprovada conta como "em negociação".
+   - Portal ganhou o selo "Em conferência" (dívida em conferência ou suspensa), além dos cinco previstos.
+   - Encerrar caso (baixa sem pagamento) é só para gestores; quitar só por pagamento confirmado.
 4. **Painel e Casos:** lista de pendências, lista única com visões.
 5. **Prestação de contas:** honorários, despesas, repasses, fechamento; portal atualizado.
 6. **Escritório, relatórios, import/export de pagamentos.**

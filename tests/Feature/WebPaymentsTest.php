@@ -56,7 +56,7 @@ class WebPaymentsTest extends TestCase
             'student_id' => Student::create(['school_id' => $this->school->id, 'name' => $student, 'enrollment_code' => uniqid('RA-'), 'status' => 'active'])->id,
             'guardian_id' => Guardian::create(['school_id' => $this->school->id, 'name' => "Resp de {$student}", 'document' => (string) random_int(10000000000, 99999999999), 'document_type' => 'cpf'])->id,
             'principal_cents' => 100000,
-            'status' => Debt::STATUS_ACTIVE_COLLECTION,
+            'stage' => Debt::STAGE_COLLECTION,
         ]);
     }
 
@@ -101,7 +101,7 @@ class WebPaymentsTest extends TestCase
             ->assertSee('Pagamento confirmado.');
 
         $this->assertSame(Payment::STATUS_CONFIRMED, $payment->refresh()->status);
-        $this->assertSame(Debt::STATUS_SETTLED, $this->debt->refresh()->status);
+        $this->assertSame(Debt::SITUATION_SETTLED, $this->debt->refresh()->situation);
         $this->get(route('payments.evidence', $payment))->assertOk();
 
         // Already checked (stale page): service message, nothing changes.
@@ -114,7 +114,7 @@ class WebPaymentsTest extends TestCase
         $page->set('status', Payment::STATUS_CONFIRMED)->call('show', "refund:{$payment->id}")
             ->set('notes', 'Pix devolvido pelo banco.')->call('refund', $payment->id)->assertSee('Pagamento estornado.');
         $this->assertSame(Payment::STATUS_REFUNDED, $payment->refresh()->status);
-        $this->assertSame(Debt::STATUS_ACTIVE_COLLECTION, $this->debt->refresh()->status);
+        $this->assertSame(Debt::SITUATION_OPEN, $this->debt->refresh()->situation);
 
         Livewire::test(Payments::class)->set('notes', 'x')->call('reject', 999999)->assertNotFound();
     }

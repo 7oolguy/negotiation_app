@@ -29,8 +29,8 @@
 
     <x-ui.section title="Carteira atribuída" description="Casos com atribuição ativa.">
         <div class="flex flex-wrap items-end gap-3">
-            <div class="w-full sm:w-56"><x-ui.select name="status" label="Status" :options="Debt::STATUSES" placeholder="Todos" wire:model.live="status" /></div>
-            <div class="w-full sm:w-48"><x-ui.select name="paused" label="Retenção" :options="['1' => 'Com retenção', '0' => 'Liberados']" placeholder="Todos" wire:model.live="paused" /></div>
+            <div class="w-full sm:w-48"><x-ui.select name="stage" label="Etapa" :options="Debt::STAGES" placeholder="Todas" wire:model.live="stage" /></div>
+            <div class="w-full sm:w-48"><x-ui.select name="situation" label="Situação" :options="Debt::SITUATIONS" placeholder="Todas" wire:model.live="situation" /></div>
             @if ($collectors)
                 <div class="w-full sm:w-56"><x-ui.select name="collectorId" label="Cobrador" :options="$collectors" placeholder="Todos" wire:model.live="collectorId" /></div>
             @endif
@@ -50,8 +50,7 @@
                     <x-ui.td>{{ $debt->school?->name }}</x-ui.td>
                     @if ($collectors)<x-ui.td>{{ $debt->activeAssignment?->collector?->name }}</x-ui.td>@endif
                     <x-ui.td>
-                        <x-ui.badge :tone="DebtPresenter::statusTone($debt->status)">{{ DebtPresenter::statusLabel($debt->status) }}</x-ui.badge>
-                        @if ($hold = DebtPresenter::holdLabel($debt)) <p class="mt-1 text-xs text-warning">{{ $hold }}</p> @endif
+                        <x-ui.case-badges :debt="$debt" />
                     </x-ui.td>
                     <x-ui.td align="right">{{ Money::brl($debt->totalAmountCents()) }}</x-ui.td>
                     <x-ui.td align="right">{{ $debt->pending_tasks_count ?: '—' }}</x-ui.td>

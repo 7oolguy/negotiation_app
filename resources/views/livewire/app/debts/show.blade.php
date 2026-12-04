@@ -1,53 +1,94 @@
 @php
     use App\Support\Money;
-    use App\Livewire\App\Debts\Show;
     use App\Models\CollectionAction;
     use App\Models\CollectionTask;
     use App\Models\Debt;
     use App\Models\Payment;
     use App\Support\DebtPresenter;
-
-    $closed = in_array($debt->status, [Debt::STATUS_SETTLED, Debt::STATUS_WRITTEN_OFF], true);
 @endphp
 
-<div class="space-y-8">
+<div class="space-y-6">
     <a href="{{ url()->previous() !== url()->current() ? url()->previous() : route('app.debts.index') }}" class="text-sm text-muted hover:text-foreground">← Voltar</a>
 
-    {{-- Summary --}}
-    <x-ui.card>
-        <dl class="grid gap-4 sm:grid-cols-4">
-            <div><dt class="text-sm text-muted">Aluno</dt><dd class="font-medium">{{ $debt->student?->name }}</dd></div>
-            <div><dt class="text-sm text-muted">Escola</dt><dd class="font-medium">{{ $debt->school?->name }}</dd></div>
-            <div><dt class="text-sm text-muted">Referência</dt><dd class="font-medium">{{ $debt->external_reference ?? '—' }}</dd></div>
-            <div><dt class="text-sm text-muted">Cobrador</dt><dd class="font-medium">{{ $debt->activeAssignment?->collector?->name ?? 'Sem atribuição' }}</dd></div>
-            <div>
-                <dt class="text-sm text-muted">Status</dt>
-                <dd><x-ui.badge :tone="DebtPresenter::statusTone($debt->status)">{{ DebtPresenter::statusLabel($debt->status) }}</x-ui.badge></dd>
-                @if ($hold = DebtPresenter::holdLabel($debt)) <dd class="mt-1 text-xs text-warning">{{ $hold }}</dd> @endif
+    {{-- Where the case is: stage line, situation, money. --}}
+    <x-ui.card class="space-y-6">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <dl class="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
+                <div><dt class="inline text-muted">Aluno:</dt> <dd class="inline font-medium">{{ $debt->student?->name }}</dd></div>
+                <div><dt class="inline text-muted">Escola:</dt> <dd class="inline font-medium">{{ $debt->school?->name }}</dd></div>
+                <div><dt class="inline text-muted">Referência:</dt> <dd class="inline font-medium">{{ $debt->external_reference ?? '—' }}</dd></div>
+                <div><dt class="inline text-muted">Responsável:</dt> <dd class="inline font-medium">{{ $debt->activeAssignment?->collector?->name ?? 'Ninguém' }}</dd></div>
+            </dl>
+            <div class="flex flex-wrap gap-2">
+                @foreach (DebtPresenter::badges($debt) as $badge)
+                    <x-ui.badge :tone="$badge['tone']">{{ $badge['label'] }}</x-ui.badge>
+                @endforeach
             </div>
+        </div>
+
+        {{-- Stage line: done, current, ahead. Greyed out when the case is finished. --}}
+        @php $current = Debt::stageIndex($debt->stage); @endphp
+        <ol class="grid grid-cols-5 gap-2 {{ $debt->isFinished() ? 'opacity-50' : '' }}" aria-label="Etapas do caso">
+            @foreach (Debt::STAGES as $key => $label)
+                @php $i = $loop->index; @endphp
+                <li @class([
+                    'border-t-4 pt-2 text-xs sm:text-sm',
+                    'border-primary font-semibold text-foreground' => $i === $current,
+                    'border-primary/40 text-muted' => $i < $current,
+                    'border-border text-muted' => $i > $current,
+                ]) @if ($i === $current) aria-current="step" @endif>{{ $label }}</li>
+            @endforeach
+        </ol>
+
+        @if ($suspension = DebtPresenter::suspensionLabel($debt))
+            <x-ui.alert tone="warning">Cobrança suspensa: {{ mb_strtolower($suspension) }}.@if ($debt->situation_notes) {{ $debt->situation_notes }}@endif</x-ui.alert>
+        @elseif ($debt->situation === Debt::SITUATION_CLOSED && $debt->situation_notes)
+            <x-ui.alert>Encerrado: {{ $debt->situation_notes }}</x-ui.alert>
+        @endif
+
+        <dl class="grid gap-4 border-t border-border pt-4 sm:grid-cols-3">
             <div>
                 <dt class="text-sm text-muted">Valor original</dt>
                 <dd class="font-heading text-lg font-bold tabular-nums">{{ Money::brl($debt->totalAmountCents()) }}</dd>
                 <dd class="text-xs text-muted tabular-nums">Principal {{ Money::brl((int) $debt->principal_cents) }} · juros {{ Money::brl((int) $debt->interest_cents) }} · multa {{ Money::brl((int) $debt->fine_cents) }} · correção {{ Money::brl((int) $debt->correction_cents) }}</dd>
             </div>
             <div><dt class="text-sm text-muted">Recebido</dt><dd class="font-heading text-lg font-bold tabular-nums text-success">{{ Money::brl((int) $debt->paymentAllocations()->sum('amount_cents')) }}</dd></div>
-            <div><dt class="text-sm text-muted">Saldo em aberto</dt><dd class="font-heading text-lg font-bold tabular-nums">{{ Money::brl($closed ? 0 : $debt->remainingCents()) }}</dd></div>
+            <div><dt class="text-sm text-muted">Saldo em aberto</dt><dd class="font-heading text-lg font-bold tabular-nums">{{ Money::brl($debt->isFinished() ? 0 : $debt->remainingCents()) }}</dd></div>
         </dl>
     </x-ui.card>
 
-    {{-- Case actions --}}
-    <div class="flex flex-wrap gap-2">
-        <x-ui.button type="button" wire:click="open('log')">Registrar ação</x-ui.button>
-        @if ($nextStatuses)
-            <x-ui.button variant="secondary" type="button" wire:click="open('status')">Avançar status</x-ui.button>
-        @endif
-        <x-ui.button variant="secondary" type="button" wire:click="open('hold')">Retenções</x-ui.button>
-        @if ($canAssign)
-            <x-ui.button variant="secondary" type="button" wire:click="open('assign')">Atribuir cobrador</x-ui.button>
-        @endif
-        <x-ui.button variant="secondary" type="button" wire:click="open('task')">Nova tarefa</x-ui.button>
-        <x-ui.button variant="secondary" type="button" wire:click="open('report')">Registrar pagamento</x-ui.button>
-    </div>
+    {{-- One next step for where the case is; everything else in the menu. --}}
+    @unless ($debt->isFinished())
+        <div class="flex flex-wrap items-center gap-2">
+            @if ($next)
+                @if ($next['panel'])
+                    <x-ui.button type="button" wire:click="open('{{ $next['panel'] }}')">{{ $next['label'] }}</x-ui.button>
+                @else
+                    <x-ui.button type="button" wire:click="$set('tab', '{{ $next['tab'] }}')">{{ $next['label'] }}</x-ui.button>
+                @endif
+            @endif
+
+            <details class="relative">
+                <summary class="inline-flex cursor-pointer list-none items-center rounded-bt border border-border bg-background px-4 py-2 text-sm font-medium hover:bg-accent">Mais ações</summary>
+                <div class="absolute z-10 mt-1 flex w-64 flex-col rounded-bt border border-border bg-surface p-1 shadow-lg">
+                    @php
+                        $menu = array_filter([
+                            'log' => $debt->isOpen() && $debt->stage !== Debt::STAGE_VERIFICATION && ($next['panel'] ?? null) !== 'log' ? 'Registrar contato' : null,
+                            'task' => 'Nova tarefa',
+                            'report' => 'Registrar pagamento',
+                            'advance' => $debt->isOpen() && $debt->stage !== Debt::STAGE_VERIFICATION && $debt->nextStage() ? 'Encaminhar para '.Debt::STAGES[$debt->nextStage()] : null,
+                            'suspend' => $debt->isOpen() ? 'Suspender cobrança' : null,
+                            'assign' => $canManage ? 'Definir responsável' : null,
+                            'close' => $canManage ? 'Encerrar caso' : null,
+                        ]);
+                    @endphp
+                    @foreach ($menu as $panelKey => $label)
+                        <button type="button" wire:click="open('{{ $panelKey }}')" class="rounded-bt px-3 py-2 text-left text-sm hover:bg-accent" onclick="this.closest('details').open = false">{{ $label }}</button>
+                    @endforeach
+                </div>
+            </details>
+        </div>
+    @endunless
 
     @if ($flash)
         <x-ui.alert :tone="$flash['tone']">{{ $flash['message'] }}</x-ui.alert>
@@ -58,7 +99,7 @@
             @switch($panel)
                 @case('log')
                     <form wire:submit="logAction" class="space-y-4">
-                        <h2 class="font-semibold">Registrar ação de cobrança</h2>
+                        <h2 class="font-semibold">Registrar contato</h2>
                         <div class="grid gap-4 sm:grid-cols-2">
                             <x-ui.select name="channel" label="Canal" :options="CollectionAction::CHANNELS" wire:model="channel" />
                             <x-ui.select name="outcome" label="Resultado" :options="CollectionAction::OUTCOMES" wire:model="outcome" />
@@ -81,35 +122,58 @@
                     </form>
                     @break
 
-                @case('status')
-                    <form wire:submit="moveStatus" class="space-y-4">
-                        <h2 class="font-semibold">Avançar status</h2>
-                        <x-ui.select name="targetStatus" label="Novo status" :options="$nextStatuses" placeholder="Selecione" wire:model="targetStatus" />
-                        <x-ui.textarea name="statusReason" label="Justificativa" rows="2" wire:model="statusReason" />
-                        <div class="flex gap-2"><x-ui.button>Salvar</x-ui.button><x-ui.button variant="ghost" type="button" wire:click="$set('panel', null)">Cancelar</x-ui.button></div>
+                @case('verify')
+                    <form wire:submit="verify" class="space-y-4">
+                        <h2 class="font-semibold">Conferir dívida</h2>
+                        <p class="text-sm text-muted">Confirme valores, vencimentos e documentos com a escola. Depois de conferida, a dívida entra em cobrança.</p>
+                        <x-ui.textarea name="reason" label="Observações (opcional)" rows="2" wire:model="reason" />
+                        <div class="flex gap-2"><x-ui.button>Conferida: liberar para cobrança</x-ui.button><x-ui.button variant="ghost" type="button" wire:click="$set('panel', null)">Cancelar</x-ui.button></div>
                     </form>
                     @break
 
-                @case('hold')
-                    <form wire:submit="hold" class="space-y-4">
-                        <h2 class="font-semibold">Retenções</h2>
-                        <p class="text-sm text-muted">Uma retenção ativa pausa a cobrança: sem negociação nem escalonamento até ser liberada.</p>
-                        <div class="grid gap-4 sm:grid-cols-2">
-                            <x-ui.select name="holdType" label="Retenção" :options="Show::HOLDS" placeholder="Selecione" wire:model="holdType" />
-                            <x-ui.select name="holdOperation" label="Ação" :options="['place' => 'Ativar (pausar cobrança)', 'release' => 'Liberar']" wire:model="holdOperation" />
-                        </div>
-                        <x-ui.textarea name="holdReason" label="Motivo" rows="2" wire:model="holdReason" />
-                        <div class="flex gap-2"><x-ui.button>Salvar</x-ui.button><x-ui.button variant="ghost" type="button" wire:click="$set('panel', null)">Cancelar</x-ui.button></div>
+                @case('advance')
+                    <form wire:submit="advance" class="space-y-4">
+                        <h2 class="font-semibold">Encaminhar para {{ Debt::STAGES[$debt->nextStage()] ?? 'a próxima etapa' }}</h2>
+                        <p class="text-sm text-muted">Use quando a etapa atual não resolveu. O caso não volta de etapa; negociação e pagamento continuam possíveis.</p>
+                        <x-ui.textarea name="reason" label="Por que seguir adiante" rows="2" wire:model="reason" />
+                        <div class="flex gap-2"><x-ui.button>Encaminhar</x-ui.button><x-ui.button variant="ghost" type="button" wire:click="$set('panel', null)">Cancelar</x-ui.button></div>
+                    </form>
+                    @break
+
+                @case('suspend')
+                    <form wire:submit="suspend" class="space-y-4">
+                        <h2 class="font-semibold">Suspender cobrança</h2>
+                        <p class="text-sm text-muted">Enquanto suspenso, nada de contatos, negociação ou escalonamento: o caso fica em conferência com a escola.</p>
+                        <x-ui.select name="suspensionReason" label="Motivo" :options="Debt::SUSPENSION_REASONS" wire:model="suspensionReason" />
+                        <x-ui.textarea name="reason" label="Detalhes" rows="2" wire:model="reason" />
+                        <div class="flex gap-2"><x-ui.button>Suspender</x-ui.button><x-ui.button variant="ghost" type="button" wire:click="$set('panel', null)">Cancelar</x-ui.button></div>
+                    </form>
+                    @break
+
+                @case('resume')
+                    <form wire:submit="resume" class="space-y-4">
+                        <h2 class="font-semibold">Retomar cobrança</h2>
+                        <p class="text-sm text-muted">Se o pagamento foi confirmado, registre-o em Pagamentos: a dívida é quitada sem precisar retomar.</p>
+                        <x-ui.textarea name="reason" label="Resultado da conferência" rows="2" wire:model="reason" />
+                        <div class="flex gap-2"><x-ui.button>Retomar</x-ui.button><x-ui.button variant="ghost" type="button" wire:click="$set('panel', null)">Cancelar</x-ui.button></div>
+                    </form>
+                    @break
+
+                @case('close')
+                    <form wire:submit="close" class="space-y-4">
+                        <h2 class="font-semibold">Encerrar caso</h2>
+                        <p class="text-sm text-muted">Baixa sem pagamento (ex.: escola retirou a dívida). Dívidas pagas são quitadas pela confirmação do pagamento.</p>
+                        <x-ui.textarea name="reason" label="Motivo" rows="2" wire:model="reason" />
+                        <div class="flex gap-2"><x-ui.button variant="danger">Encerrar</x-ui.button><x-ui.button variant="ghost" type="button" wire:click="$set('panel', null)">Cancelar</x-ui.button></div>
                     </form>
                     @break
 
                 @case('assign')
                     <form wire:submit="assign" class="space-y-4">
-                        <h2 class="font-semibold">Atribuir cobrador</h2>
+                        <h2 class="font-semibold">Definir responsável</h2>
                         <x-ui.select name="collectorId" label="Cobrador" :options="$this->collectorOptions()" placeholder="Selecione" wire:model="collectorId" />
-                        <label class="flex items-center gap-2 text-sm"><input type="checkbox" wire:model="activateIfReady" class="size-4 accent-primary"> Iniciar cobrança ativa se estiver "Pronta para Cobrança"</label>
                         <x-ui.textarea name="assignNotes" label="Observações" rows="2" wire:model="assignNotes" />
-                        <div class="flex gap-2"><x-ui.button>Atribuir</x-ui.button><x-ui.button variant="ghost" type="button" wire:click="$set('panel', null)">Cancelar</x-ui.button></div>
+                        <div class="flex gap-2"><x-ui.button>Definir</x-ui.button><x-ui.button variant="ghost" type="button" wire:click="$set('panel', null)">Cancelar</x-ui.button></div>
                     </form>
                     @break
 
@@ -163,20 +227,23 @@
 
         @switch($tab)
             @case('historico')
-                <x-ui.table :empty="$actions->isEmpty() ? 'Nenhuma ação registrada.' : null">
-                    <x-slot:head><tr><x-ui.th>Data</x-ui.th><x-ui.th>Canal</x-ui.th><x-ui.th>Resultado</x-ui.th><x-ui.th>Observação</x-ui.th><x-ui.th>Por</x-ui.th><x-ui.th></x-ui.th></tr></x-slot:head>
-                    @foreach ($actions as $action)
-                        <tr wire:key="action-{{ $action->id }}">
-                            <x-ui.td class="whitespace-nowrap">{{ $action->acted_at->format('d/m/Y H:i') }}</x-ui.td>
-                            <x-ui.td>{{ CollectionAction::CHANNELS[$action->channel] ?? $action->channel }}
-                                @if ($action->is_internal) <x-ui.badge tone="warning">Interna</x-ui.badge> @endif</x-ui.td>
-                            <x-ui.td>{{ CollectionAction::OUTCOMES[$action->outcome] ?? $action->outcome }}</x-ui.td>
-                            <x-ui.td>{{ $action->notes ?? '—' }}</x-ui.td>
-                            <x-ui.td>{{ $action->user?->name ?? 'Sistema' }}</x-ui.td>
-                            <x-ui.td align="right">@if ($action->evidence_path)<a class="text-muted hover:text-foreground" href="{{ route('collection-actions.evidence', $action) }}" target="_blank">Evidência</a>@endif</x-ui.td>
-                        </tr>
-                    @endforeach
-                </x-ui.table>
+                @if ($timeline->isEmpty())
+                    <p class="text-sm text-muted">Nada registrado ainda.</p>
+                @else
+                    <ol class="space-y-0 border-l border-border">
+                        @foreach ($timeline as $item)
+                            <li class="relative pb-5 pl-5" wire:key="tl-{{ $loop->index }}">
+                                <span class="absolute -left-[5px] top-1.5 size-2.5 rounded-full {{ $item['kind'] === 'stage' ? 'bg-primary' : 'bg-border' }}"></span>
+                                <p class="text-xs text-muted">{{ $item['at']->format('d/m/Y H:i') }}@if ($item['by']) · {{ $item['by'] }}@endif</p>
+                                <p class="text-sm font-medium">{{ $item['title'] }}
+                                    @if ($item['internal']) <x-ui.badge tone="warning">Interno</x-ui.badge> @endif
+                                    @if ($item['url']) <a class="ml-1 text-xs font-normal text-muted hover:text-foreground" href="{{ $item['url'] }}" target="_blank">Evidência</a> @endif
+                                </p>
+                                @if ($item['detail']) <p class="text-sm text-muted">{{ $item['detail'] }}</p> @endif
+                            </li>
+                        @endforeach
+                    </ol>
+                @endif
                 @break
 
             @case('tarefas')
@@ -233,13 +300,13 @@
                 </div>
                 @break
 
-            @case('atribuicoes')
+            @case('responsavel')
                 <div class="space-y-3">
-                    @if ($debt->activeAssignment && $canAssign)
-                        <x-ui.button variant="secondary" type="button" wire:click="endAssignment" wire:confirm="Encerrar a atribuição atual?">Encerrar atribuição atual</x-ui.button>
+                    @if ($debt->activeAssignment && $canManage)
+                        <x-ui.button variant="secondary" type="button" wire:click="endAssignment" wire:confirm="Deixar o caso sem responsável?">Deixar sem responsável</x-ui.button>
                     @endif
-                    <x-ui.table :empty="$assignments->isEmpty() ? 'Nunca atribuída.' : null">
-                        <x-slot:head><tr><x-ui.th>Cobrador</x-ui.th><x-ui.th>Desde</x-ui.th><x-ui.th>Até</x-ui.th><x-ui.th>Motivo</x-ui.th><x-ui.th>Por</x-ui.th></tr></x-slot:head>
+                    <x-ui.table :empty="$assignments->isEmpty() ? 'Nunca teve responsável.' : null">
+                        <x-slot:head><tr><x-ui.th>Responsável</x-ui.th><x-ui.th>Desde</x-ui.th><x-ui.th>Até</x-ui.th><x-ui.th>Motivo</x-ui.th><x-ui.th>Por</x-ui.th></tr></x-slot:head>
                         @foreach ($assignments as $assignment)
                             <tr wire:key="assign-{{ $assignment->id }}">
                                 <x-ui.td>{{ $assignment->collector?->name }}</x-ui.td>

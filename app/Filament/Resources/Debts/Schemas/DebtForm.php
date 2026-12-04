@@ -5,7 +5,6 @@ namespace App\Filament\Resources\Debts\Schemas;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -83,19 +82,6 @@ class DebtForm
                             ->label('Referência externa')
                             ->placeholder('ex.: ERP-2026-9912')
                             ->helperText('ID no ERP/financeiro da escola, usado para evitar importação duplicada.'),
-                        Select::make('status')
-                            ->options([
-                                'imported' => 'Importada',
-                                'pending_verification' => 'Aguardando verificação',
-                                'ready_for_collection' => 'Pronta para cobrança',
-                                'active_collection' => 'Em cobrança ativa',
-                                'negotiating' => 'Em negociação',
-                                'agreed' => 'Com acordo',
-                                'settled' => 'Quitada',
-                                'written_off' => 'Baixada',
-                            ])
-                            ->default('imported')
-                            ->required(),
                     ]),
                 Section::make('Valores (em centavos)')
                     ->description('Valores em centavos (100 = R$ 1,00), sem casas decimais, para evitar erros de arredondamento.')
@@ -130,24 +116,6 @@ class DebtForm
                             ->minValue(0)
                             ->default(0)
                             ->required(),
-                    ]),
-                Section::make('Retenções operacionais')
-                    ->description('Retenções pausam a cobrança ou o faturamento sem mudar o status da dívida.')
-                    ->columnSpanFull()
-                    ->columns(3)
-                    ->schema([
-                        Toggle::make('is_disputed')
-                            ->label('Contestada')
-                            ->helperText('Pausa a cobrança enquanto a contestação é analisada.')
-                            ->default(false),
-                        Toggle::make('is_suspended')
-                            ->label('Suspensa')
-                            ->helperText('Pausada temporariamente pela escola ou pelo jurídico.')
-                            ->default(false),
-                        Toggle::make('under_payment_verification')
-                            ->label('Pagamento em verificação')
-                            ->helperText('Aguardando confirmação de um pagamento feito direto à escola.')
-                            ->default(false),
                     ]),
                 Section::make('Observações')
                     ->columnSpanFull()

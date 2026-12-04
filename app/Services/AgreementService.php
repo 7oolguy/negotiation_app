@@ -17,8 +17,9 @@ use InvalidArgumentException;
  *
  * Invariants:
  * - Promise, signed agreement and confirmed payment are distinct states. No
- *   method here settles a debt, writes paid amounts or creates commission;
- *   STATUS_COMPLETED and installment payments belong to Phase 7.
+ *   method here settles a debt or writes paid amounts (PaymentService does).
+ * - Negotiation is not a stage: it happens at any stage of an open case and
+ *   never changes the debt's stage or situation (Debt::negotiationState).
  * - Original debt_installments are never touched; the agreement stores its
  *   own snapshot of the debt and its own schedule.
  * - Discount/installment/entry limits come from the school's effective
@@ -37,14 +38,6 @@ class AgreementService
 
     /** Roles allowed to approve/reject proposals outside the authorized limits. */
     public const APPROVER_ROLES = ['super_admin', 'superadmin', 'manager'];
-
-    /** Debt statuses where a negotiation may be opened. */
-    private const NEGOTIABLE_DEBT_STATUSES = [
-        Debt::STATUS_ACTIVE_COLLECTION,
-        Debt::STATUS_NEGOTIATING,
-    ];
-
-    public function __construct(private readonly DebtLifecycleService $lifecycle) {}
 
     /**
      * School-authorized limits for a debt, from its effective contract version.
@@ -120,7 +113,7 @@ class AgreementService
 
             // A formal agreement supersedes an open promise.
             foreach ($open as $promise) {
-                $this->close($promise, Agreement::STATUS_CANCELLED, 'Substituída por acordo formal.', $actor, revertDebt: false);
+                $this->close($promise, Agreement::STATUS_CANCELLED, 'Substituída por acordo formal.', $actor);
             }
 
             $agreement = $debt->agreements()->create([
@@ -144,10 +137,6 @@ class AgreementService
 
             foreach (self::buildSchedule($negotiated, $entry, $installments, $firstDue) as $row) {
                 $agreement->installments()->create([...$row, 'status' => AgreementInstallment::STATUS_OPEN]);
-            }
-
-            if ($debt->status === Debt::STATUS_ACTIVE_COLLECTION) {
-                $this->lifecycle->transition($debt, Debt::STATUS_NEGOTIATING, $actor, 'Negociação aberta.');
             }
 
             AuditLogger::log(
@@ -241,8 +230,8 @@ class AgreementService
         return DB::transaction(function () use ($agreement, $acceptance, $channel, $acceptedAt, $actor): Agreement {
             $debt = Debt::query()->whereKey($agreement->debt_id)->lockForUpdate()->firstOrFail();
 
-            if ($debt->isCollectionPaused()) {
-                throw new DomainException('Cobrança pausada nesta dívida. Resolva a retenção antes de assinar o acordo.');
+            if (! $debt->isOpen()) {
+                throw new DomainException('O caso precisa estar em andamento para assinar o acordo.');
             }
 
             $agreement->update([
@@ -253,10 +242,6 @@ class AgreementService
                 'acceptance_evidence_original_name' => $acceptance['acceptance_evidence_original_name'] ?? null,
                 'signed_recorded_by' => $actor->getKey(),
             ]);
-
-            if ($this->lifecycle->canTransition($debt, Debt::STATUS_AGREED)) {
-                $this->lifecycle->transition($debt, Debt::STATUS_AGREED, $actor, 'Acordo assinado.');
-            }
 
             AuditLogger::log(
                 event: 'agreement_signed',
@@ -379,13 +364,8 @@ class AgreementService
         return app(ContractVersioningService::class)->resolveForSchool($debt->school);
     }
 
-    /**
-     * Close an open agreement and return the debt to active collection when
-     * nothing else is open. If a hold blocks that transition, the debt keeps
-     * its status and the hold must be resolved first. $revertDebt=false is
-     * used when a promise is superseded, to avoid flapping the debt status.
-     */
-    private function close(Agreement $agreement, string $status, string $reason, User $actor, bool $revertDebt = true): Agreement
+    /** Close an open agreement; its open installments are cancelled. */
+    private function close(Agreement $agreement, string $status, string $reason, User $actor): Agreement
     {
         $old = $agreement->status;
 
@@ -398,15 +378,6 @@ class AgreementService
         $agreement->installments()
             ->where('status', AgreementInstallment::STATUS_OPEN)
             ->update(['status' => AgreementInstallment::STATUS_CANCELLED]);
-
-        $debt = $agreement->debt()->first();
-
-        if ($revertDebt
-            && ! $debt->agreements()->open()->exists()
-            && in_array($debt->status, [Debt::STATUS_NEGOTIATING, Debt::STATUS_AGREED], true)
-            && $this->lifecycle->canTransition($debt, Debt::STATUS_ACTIVE_COLLECTION)) {
-            $this->lifecycle->transition($debt, Debt::STATUS_ACTIVE_COLLECTION, $actor, "Acordo encerrado: {$reason}");
-        }
 
         AuditLogger::log(
             event: 'agreement_closed',
@@ -421,13 +392,16 @@ class AgreementService
 
     private function assertNegotiable(Debt $debt): void
     {
-        if ($debt->isCollectionPaused()) {
-            throw new DomainException('Cobrança pausada nesta dívida (contestação, suspensão ou pagamento em verificação). Não é possível negociar.');
+        if ($debt->isSuspended()) {
+            throw new DomainException('Cobrança suspensa nesta dívida (contestação ou pagamento em conferência). Não é possível negociar.');
         }
 
-        if (! in_array($debt->status, self::NEGOTIABLE_DEBT_STATUSES, true)) {
-            $label = Debt::STATUSES[$debt->status] ?? $debt->status;
-            throw new DomainException("Não é possível negociar uma dívida no status '{$label}'.");
+        if (! $debt->isOpen()) {
+            throw new DomainException('Esta dívida está encerrada.');
+        }
+
+        if ($debt->stage === Debt::STAGE_VERIFICATION) {
+            throw new DomainException('Confira a dívida antes de negociar.');
         }
     }
 

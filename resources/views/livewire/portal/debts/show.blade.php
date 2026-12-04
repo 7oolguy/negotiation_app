@@ -6,7 +6,7 @@
     use App\Models\Payment;
     use App\Support\DebtPresenter;
 
-    $closed = in_array($debt->status, [Debt::STATUS_SETTLED, Debt::STATUS_WRITTEN_OFF], true);
+    $portal = DebtPresenter::portalStatus($debt);
 @endphp
 
 <div class="space-y-8">
@@ -23,14 +23,14 @@
             <div><dt class="text-sm text-muted">Referência</dt><dd class="font-medium">{{ $debt->external_reference ?? '—' }}</dd></div>
             <div>
                 <dt class="text-sm text-muted">Situação</dt>
-                <dd><x-ui.badge :tone="DebtPresenter::statusTone($debt->status)">{{ DebtPresenter::statusLabel($debt->status) }}</x-ui.badge></dd>
-                @if ($hold = DebtPresenter::holdLabel($debt))
-                    <dd class="mt-1 text-xs text-warning">{{ $hold }}</dd>
+                <dd><x-ui.badge :tone="$portal['tone']">{{ $portal['label'] }}</x-ui.badge></dd>
+                @if ($debt->isSuspended())
+                    <dd class="mt-1 text-xs text-warning">Cobrança pausada até a conferência com a escola.</dd>
                 @endif
             </div>
             <div><dt class="text-sm text-muted">Valor original</dt><dd class="font-heading text-lg font-bold tabular-nums">{{ Money::brl($debt->totalAmountCents()) }}</dd></div>
             <div><dt class="text-sm text-muted">Recebido (confirmado)</dt><dd class="font-heading text-lg font-bold tabular-nums text-success">{{ Money::brl((int) $debt->paymentAllocations()->sum('amount_cents')) }}</dd></div>
-            <div><dt class="text-sm text-muted">Saldo em aberto</dt><dd class="font-heading text-lg font-bold tabular-nums">{{ Money::brl($closed ? 0 : $debt->remainingCents()) }}</dd></div>
+            <div><dt class="text-sm text-muted">Saldo em aberto</dt><dd class="font-heading text-lg font-bold tabular-nums">{{ Money::brl($debt->isFinished() ? 0 : $debt->remainingCents()) }}</dd></div>
         </dl>
     </x-ui.card>
 

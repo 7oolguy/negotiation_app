@@ -13,211 +13,114 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
+/**
+ * The case on the flowchart line: its stage (etapa) and situation (situação),
+ * plus the collector's daily work (assignment, contacts, tasks).
+ *
+ * - Stage only moves forward: conferência -> cobrança -> Serasa ->
+ *   extrajudicial -> judicial. Skipping is allowed (not every case goes
+ *   through every stage); going back is not.
+ * - Situation says whether the case is moving: open, suspended (disputed or
+ *   payment reported, waiting for the check with the school), settled
+ *   (only by confirmed payments) or closed (written off without payment).
+ * - Negotiation is not a stage: it can happen at any stage (Debt::negotiationState).
+ * Every change is audited.
+ */
 class DebtLifecycleService
 {
-    public const HOLD_DISPUTED = 'disputed';
-    public const HOLD_SUSPENDED = 'suspended';
-    public const HOLD_PAYMENT_VERIFICATION = 'payment_verification';
-
-    /** @var array<string, list<string>> */
-    public const ALLOWED_TRANSITIONS = [
-        Debt::STATUS_IMPORTED => [
-            Debt::STATUS_PENDING_VERIFICATION,
-            Debt::STATUS_WRITTEN_OFF,
-        ],
-        Debt::STATUS_PENDING_VERIFICATION => [
-            Debt::STATUS_READY_FOR_COLLECTION,
-            Debt::STATUS_WRITTEN_OFF,
-        ],
-        Debt::STATUS_READY_FOR_COLLECTION => [
-            Debt::STATUS_ACTIVE_COLLECTION,
-            Debt::STATUS_PENDING_VERIFICATION,
-            Debt::STATUS_SETTLED,
-            Debt::STATUS_WRITTEN_OFF,
-        ],
-        Debt::STATUS_ACTIVE_COLLECTION => [
-            Debt::STATUS_NEGOTIATING,
-            Debt::STATUS_AGREED,
-            Debt::STATUS_SETTLED,
-            Debt::STATUS_WRITTEN_OFF,
-        ],
-        Debt::STATUS_NEGOTIATING => [
-            Debt::STATUS_AGREED,
-            Debt::STATUS_ACTIVE_COLLECTION,
-            Debt::STATUS_SETTLED,
-            Debt::STATUS_WRITTEN_OFF,
-        ],
-        Debt::STATUS_AGREED => [
-            Debt::STATUS_SETTLED,
-            Debt::STATUS_ACTIVE_COLLECTION,
-            Debt::STATUS_WRITTEN_OFF,
-        ],
-        Debt::STATUS_SETTLED => [],
-        Debt::STATUS_WRITTEN_OFF => [],
-    ];
-
-    /** @var list<string> */
-    private const COLLECTION_ACTIVE_STATUSES = [
-        Debt::STATUS_ACTIVE_COLLECTION,
-        Debt::STATUS_NEGOTIATING,
-        Debt::STATUS_AGREED,
-    ];
-
-    /** @var array<string, string> */
-    private const HOLD_COLUMNS = [
-        self::HOLD_DISPUTED => 'is_disputed',
-        self::HOLD_SUSPENDED => 'is_suspended',
-        self::HOLD_PAYMENT_VERIFICATION => 'under_payment_verification',
-    ];
-
-    /**
-     * @return list<string>
-     */
-    public function allowedNextStatuses(Debt $debt): array
+    /** Conferência done: the case can be worked. */
+    public function verify(Debt $debt, ?User $actor = null, ?string $notes = null): Debt
     {
-        $targets = self::ALLOWED_TRANSITIONS[$debt->status] ?? [];
+        $this->assertOpen($debt);
 
-        if ($debt->isCollectionPaused()) {
-            return array_values(array_diff($targets, self::COLLECTION_ACTIVE_STATUSES));
+        if ($debt->stage !== Debt::STAGE_VERIFICATION) {
+            throw new DomainException('Esta dívida já foi conferida.');
         }
 
-        return $targets;
+        return $this->changeStage($debt, Debt::STAGE_COLLECTION, $actor, $notes ?? 'Conferida e liberada para cobrança.');
     }
 
-    public function canTransition(Debt $debt, string $targetStatus): bool
+    /** "Sem solução": send the case to the next stage of the line. */
+    public function advance(Debt $debt, string $reason, ?User $actor = null): Debt
     {
-        return in_array($targetStatus, $this->allowedNextStatuses($debt), true);
-    }
+        $this->assertOpen($debt);
+        $this->assertReason($reason, 'Informe por que o caso segue para a próxima etapa.');
 
-    public function transition(
-        Debt $debt,
-        string $targetStatus,
-        ?User $actor = null,
-        ?string $reason = null,
-    ): Debt {
-        if (! array_key_exists($targetStatus, Debt::STATUSES)) {
-            throw new InvalidArgumentException("Status de dívida inválido: {$targetStatus}.");
+        if ($debt->stage === Debt::STAGE_VERIFICATION) {
+            throw new DomainException('Confira a dívida antes de avançar a etapa.');
         }
 
-        $currentStatus = $debt->status;
-        $allowedByGraph = self::ALLOWED_TRANSITIONS[$currentStatus] ?? [];
+        $next = $debt->nextStage() ?? throw new DomainException('O caso já está na última etapa.');
 
-        if (! in_array($targetStatus, $allowedByGraph, true)) {
-            throw new DomainException(
-                "Transição de status não permitida: {$currentStatus} → {$targetStatus}."
-            );
-        }
-
-        if (in_array($targetStatus, self::COLLECTION_ACTIVE_STATUSES, true) && $debt->isCollectionPaused()) {
-            throw new DomainException($this->pauseReasonMessage($debt));
-        }
-
-        return DB::transaction(function () use ($debt, $currentStatus, $targetStatus, $actor, $reason): Debt {
-            $debt->status = $targetStatus;
-            $debt->save();
-
-            AuditLogger::log(
-                event: 'debt_status_transitioned',
-                auditable: $debt,
-                oldValues: ['status' => $currentStatus],
-                newValues: ['status' => $targetStatus],
-                metadata: array_filter([
-                    'actor_id' => $actor?->getKey() ?? Auth::id(),
-                    'reason' => $reason,
-                ]),
-            );
-
-            return $debt->refresh();
-        });
+        return $this->changeStage($debt, $next, $actor, $reason);
     }
 
     /**
-     * Reopen a settled debt because a confirmed payment was refunded or
-     * reversed. Kept out of ALLOWED_TRANSITIONS on purpose: settlement can
-     * only be undone by money leaving, never by a manual status change.
+     * Bring the stage up to $stage when a legal step starts there (e.g. a notice
+     * drafted while the case is still in Serasa). Never moves backwards.
      */
-    public function reopenAfterReversal(Debt $debt, string $targetStatus, ?string $reason = null): Debt
+    public function reachStage(Debt $debt, string $stage, User $actor, string $reason): Debt
     {
-        if ($debt->status !== Debt::STATUS_SETTLED) {
+        if (Debt::stageIndex($stage) <= Debt::stageIndex($debt->stage)) {
+            return $debt;
+        }
+
+        return $this->changeStage($debt, $stage, $actor, $reason);
+    }
+
+    /** Pause the case for a check with the school (dispute, payment reported) or another reason. */
+    public function suspend(Debt $debt, string $reason, ?string $notes = null, ?User $actor = null): Debt
+    {
+        if (! array_key_exists($reason, Debt::SUSPENSION_REASONS)) {
+            throw new InvalidArgumentException("Motivo de suspensão inválido: {$reason}.");
+        }
+        $this->assertOpen($debt);
+
+        return $this->changeSituation($debt, Debt::SITUATION_SUSPENDED, $actor, $notes, $reason);
+    }
+
+    public function resume(Debt $debt, string $notes, ?User $actor = null): Debt
+    {
+        if (! $debt->isSuspended()) {
+            throw new DomainException('Esta dívida não está suspensa.');
+        }
+        $this->assertReason($notes, 'Informe o resultado da conferência para retomar.');
+
+        return $this->changeSituation($debt, Debt::SITUATION_OPEN, $actor, $notes);
+    }
+
+    /** Baixa without payment (e.g. school withdrew it, uncollectable). Settling is only by payments. */
+    public function close(Debt $debt, string $reason, ?User $actor = null): Debt
+    {
+        if ($debt->isFinished()) {
+            throw new DomainException('Esta dívida já está encerrada.');
+        }
+        $this->assertReason($reason, 'Informe o motivo do encerramento.');
+
+        return $this->changeSituation($debt, Debt::SITUATION_CLOSED, $actor, $reason);
+    }
+
+    /** Called by PaymentAllocator when confirmed money covers everything owed. */
+    public function settle(Debt $debt, string $reason): Debt
+    {
+        if ($debt->isFinished()) {
+            return $debt;
+        }
+
+        return $this->changeSituation($debt, Debt::SITUATION_SETTLED, null, $reason);
+    }
+
+    /**
+     * Reopen a settled debt because a confirmed payment was refunded. Only
+     * money leaving can undo a settlement, never a manual change.
+     */
+    public function reopenAfterReversal(Debt $debt, ?string $reason = null): Debt
+    {
+        if ($debt->situation !== Debt::SITUATION_SETTLED) {
             throw new DomainException('Somente dívidas quitadas podem ser reabertas por estorno.');
         }
 
-        if (! in_array($targetStatus, [Debt::STATUS_ACTIVE_COLLECTION, Debt::STATUS_NEGOTIATING, Debt::STATUS_AGREED], true)) {
-            throw new InvalidArgumentException("Status inválido para reabertura: {$targetStatus}.");
-        }
-
-        return DB::transaction(function () use ($debt, $targetStatus, $reason): Debt {
-            $debt->status = $targetStatus;
-            $debt->save();
-
-            AuditLogger::log(
-                event: 'debt_reopened_after_reversal',
-                auditable: $debt,
-                oldValues: ['status' => Debt::STATUS_SETTLED],
-                newValues: ['status' => $targetStatus],
-                metadata: array_filter(['actor_id' => Auth::id(), 'reason' => $reason]),
-            );
-
-            return $debt->refresh();
-        });
-    }
-
-    public function placeHold(
-        Debt $debt,
-        string $holdType,
-        ?string $reason = null,
-        ?User $actor = null,
-    ): Debt {
-        $column = $this->resolveHoldColumn($holdType);
-
-        return DB::transaction(function () use ($debt, $column, $holdType, $reason, $actor): Debt {
-            $oldValue = (bool) $debt->{$column};
-            $debt->{$column} = true;
-            $debt->save();
-
-            AuditLogger::log(
-                event: 'debt_hold_placed',
-                auditable: $debt,
-                oldValues: [$column => $oldValue],
-                newValues: [$column => true],
-                metadata: array_filter([
-                    'hold_type' => $holdType,
-                    'actor_id' => $actor?->getKey() ?? Auth::id(),
-                    'reason' => $reason,
-                ]),
-            );
-
-            return $debt->refresh();
-        });
-    }
-
-    public function releaseHold(
-        Debt $debt,
-        string $holdType,
-        ?string $reason = null,
-        ?User $actor = null,
-    ): Debt {
-        $column = $this->resolveHoldColumn($holdType);
-
-        return DB::transaction(function () use ($debt, $column, $holdType, $reason, $actor): Debt {
-            $oldValue = (bool) $debt->{$column};
-            $debt->{$column} = false;
-            $debt->save();
-
-            AuditLogger::log(
-                event: 'debt_hold_released',
-                auditable: $debt,
-                oldValues: [$column => $oldValue],
-                newValues: [$column => false],
-                metadata: array_filter([
-                    'hold_type' => $holdType,
-                    'actor_id' => $actor?->getKey() ?? Auth::id(),
-                    'reason' => $reason,
-                ]),
-            );
-
-            return $debt->refresh();
-        });
+        return $this->changeSituation($debt, Debt::SITUATION_OPEN, null, $reason);
     }
 
     /**
@@ -231,7 +134,6 @@ class DebtLifecycleService
         ?User $assignedBy = null,
         ?string $notes = null,
         string $endPreviousReason = 'reassigned',
-        bool $activateIfReady = false,
     ): DebtAssignment {
         return DB::transaction(function () use (
             $debt,
@@ -239,7 +141,6 @@ class DebtLifecycleService
             $assignedBy,
             $notes,
             $endPreviousReason,
-            $activateIfReady,
         ): DebtAssignment {
             $now = now();
 
@@ -261,10 +162,6 @@ class DebtLifecycleService
                 'assigned_at' => $now,
                 'notes' => $notes,
             ]);
-
-            if ($activateIfReady && $debt->status === Debt::STATUS_READY_FOR_COLLECTION) {
-                $this->transition($debt, Debt::STATUS_ACTIVE_COLLECTION, $assignedBy, 'Ativada ao atribuir cobrador.');
-            }
 
             AuditLogger::log(
                 event: 'debt_assigned',
@@ -316,10 +213,8 @@ class DebtLifecycleService
     /**
      * Record a collection touchpoint or internal note.
      *
-     * Outbound collection contacts are blocked while the debt has an active
-     * operational hold (disputed, suspended, or under payment verification) or
-     * has not yet entered active collection. Internal notes remain allowed for
-     * investigation and are always excluded from school-facing queries.
+     * Outbound contacts need an open case past conferência. Internal notes
+     * are always allowed (investigation) and never shown to the school.
      *
      * @param  array<string, mixed>  $attributes
      */
@@ -336,14 +231,10 @@ class DebtLifecycleService
         $isOutboundContact = ! $isInternal && $channel !== CollectionAction::CHANNEL_SYSTEM;
 
         if ($isOutboundContact) {
-            if ($debt->isCollectionPaused()) {
-                throw new DomainException($this->pauseReasonMessage($debt));
-            }
+            $this->assertOpen($debt);
 
-            if (! in_array($debt->status, self::COLLECTION_ACTIVE_STATUSES, true)) {
-                throw new DomainException(
-                    "Não é possível registrar contato de cobrança enquanto a dívida está no status '{$debt->status}'."
-                );
+            if ($debt->stage === Debt::STAGE_VERIFICATION) {
+                throw new DomainException('Confira a dívida antes de registrar contatos de cobrança.');
             }
         }
 
@@ -363,11 +254,9 @@ class DebtLifecycleService
                 'evidence_original_name' => $attributes['evidence_original_name'] ?? null,
             ]);
 
-            // Pause collection automatically when the guardian disputes the debt or reports payment.
-            if ($outcome === 'disputed' && ! $debt->is_disputed) {
-                $this->placeHold($debt, self::HOLD_DISPUTED, 'Contestação registrada durante atendimento.', $actor);
-            } elseif ($outcome === 'reported_paid' && ! $debt->under_payment_verification) {
-                $this->placeHold($debt, self::HOLD_PAYMENT_VERIFICATION, 'Pagamento informado pelo responsável — aguardando confirmação.', $actor);
+            // Flowchart: a dispute or a reported payment suspends collection for a check with the school.
+            if ($debt->isOpen() && in_array($outcome, ['disputed', 'reported_paid'], true)) {
+                $this->suspend($debt, $outcome, $outcome === 'disputed' ? 'Contestação registrada durante atendimento.' : 'Pagamento informado pelo responsável.', $actor);
             }
 
             return $action;
@@ -407,31 +296,50 @@ class DebtLifecycleService
         return $task->refresh();
     }
 
-    private function resolveHoldColumn(string $holdType): string
+    private function changeStage(Debt $debt, string $stage, ?User $actor, ?string $reason): Debt
     {
-        if (! isset(self::HOLD_COLUMNS[$holdType])) {
-            throw new InvalidArgumentException("Tipo de retenção inválido: {$holdType}.");
-        }
+        return DB::transaction(function () use ($debt, $stage, $actor, $reason): Debt {
+            $old = $debt->stage;
+            $debt->update(['stage' => $stage]);
 
-        return self::HOLD_COLUMNS[$holdType];
+            AuditLogger::log(event: 'debt_stage_changed', auditable: $debt,
+                oldValues: ['stage' => $old], newValues: ['stage' => $stage],
+                metadata: array_filter(['actor_id' => $actor?->getKey() ?? Auth::id(), 'reason' => $reason]));
+
+            return $debt->refresh();
+        });
     }
 
-    private function pauseReasonMessage(Debt $debt): string
+    private function changeSituation(Debt $debt, string $situation, ?User $actor, ?string $notes, ?string $suspensionReason = null): Debt
     {
-        $reasons = [];
+        return DB::transaction(function () use ($debt, $situation, $actor, $notes, $suspensionReason): Debt {
+            $old = $debt->situation;
+            $debt->update(['situation' => $situation, 'suspension_reason' => $suspensionReason, 'situation_notes' => $notes]);
 
-        if ($debt->is_disputed) {
-            $reasons[] = 'dívida contestada';
-        }
-        if ($debt->is_suspended) {
-            $reasons[] = 'cobrança suspensa';
-        }
-        if ($debt->under_payment_verification) {
-            $reasons[] = 'pagamento em verificação';
+            AuditLogger::log(event: 'debt_situation_changed', auditable: $debt,
+                oldValues: ['situation' => $old], newValues: array_filter(['situation' => $situation, 'suspension_reason' => $suspensionReason]),
+                metadata: array_filter(['actor_id' => $actor?->getKey() ?? Auth::id(), 'reason' => $notes]));
+
+            return $debt->refresh();
+        });
+    }
+
+    private function assertOpen(Debt $debt): void
+    {
+        if ($debt->isOpen()) {
+            return;
         }
 
-        $list = implode(', ', $reasons);
+        throw new DomainException(match ($debt->situation) {
+            Debt::SITUATION_SUSPENDED => 'Cobrança suspensa ('.mb_strtolower(Debt::SUSPENSION_REASONS[$debt->suspension_reason] ?? 'motivo não informado').'). Retome o caso antes de prosseguir.',
+            default => 'Esta dívida está encerrada.',
+        });
+    }
 
-        return "Cobrança pausada ({$list}). Resolva a retenção antes de prosseguir.";
+    private function assertReason(?string $text, string $message): void
+    {
+        if (blank($text)) {
+            throw new DomainException($message);
+        }
     }
 }
