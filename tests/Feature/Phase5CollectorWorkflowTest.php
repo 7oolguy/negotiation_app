@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\App\CollectorDesk;
 use App\Livewire\App\Debts\Show as DebtShow;
+use App\Livewire\App\Painel;
 use App\Models\AuditLog;
 use App\Models\CollectionAction;
 use App\Models\CollectionTask;
@@ -15,7 +15,6 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\DebtLifecycleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -231,9 +230,8 @@ class Phase5CollectorWorkflowTest extends TestCase
             'auditable_id' => $publicActionB->id,
         ]);
 
-        // School viewer cannot access the collector desk (with its tasks of the day).
-        $this->assertFalse(Gate::allows('use-collector-desk'));
-        $this->get(route('app.desk'))->assertRedirect(route('portal.dashboard'));
+        // School viewer never reaches the staff Painel (with its tasks of the day).
+        $this->get(route('app.dashboard'))->assertRedirect(route('portal.dashboard'));
     }
 
     public function test_collector_desk_portfolio_todays_tasks_and_contact_log_respect_disputed_pause(): void
@@ -262,8 +260,8 @@ class Phase5CollectorWorkflowTest extends TestCase
 
         $this->actingAs($collector1);
 
-        // Collector 1 sees only their assigned debts on the collector desk.
-        $this->get(route('app.desk'))
+        // Collector 1's default Casos view is their own portfolio.
+        $this->get(route('app.debts.index'))
             ->assertOk()
             ->assertSee($debtActive->guardian->name)
             ->assertSee($debtDisputed->guardian->name)
@@ -307,8 +305,8 @@ class Phase5CollectorWorkflowTest extends TestCase
             'notes' => 'Não deveria registrar',
         ]);
 
-        // Tasks of the day on the desk: only Collector 1's due task (not future, not someone else's), completable.
-        Livewire::test(CollectorDesk::class)
+        // Tasks due today on the Painel: only Collector 1's (not next week's, not someone else's), completable.
+        Livewire::test(Painel::class)->set('days', '0')
             ->assertSee('Ligar hoje para confirmar boleto')
             ->assertDontSee('Retorno semana que vem')
             ->assertDontSee('Tarefa de outro cobrador')
@@ -331,7 +329,7 @@ class Phase5CollectorWorkflowTest extends TestCase
 
         // Smoke-check the staff home and the collector desk.
         $this->get(route('app.dashboard'))->assertOk();
-        $this->get(route('app.desk'))->assertOk();
+        $this->get(route('app.debts.index'))->assertOk();
 
         Livewire::test(DebtShow::class, ['debt' => $debt])
             ->assertOk()

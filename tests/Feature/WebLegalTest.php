@@ -6,7 +6,7 @@ use App\Livewire\App\Debts\Tabs\Judicial;
 use App\Livewire\App\Debts\Tabs\Notices;
 use App\Livewire\App\Debts\Tabs\Serasa;
 use App\Livewire\App\Legal\Cases\Show as CaseShow;
-use App\Livewire\App\Legal\Desk;
+use App\Livewire\App\Painel;
 use App\Models\Debt;
 use App\Models\ExtrajudicialNotice;
 use App\Models\Guardian;
@@ -93,22 +93,18 @@ class WebLegalTest extends TestCase
 
         foreach ([$this->user('collector', 'Cob'), $this->user('finance', 'Fin')] as $outsider) {
             $this->actingAs($outsider);
-            $this->get('/app/juridico')->assertForbidden();
-            $this->get('/app/juridico/casos')->assertForbidden();
             $this->get("/app/juridico/casos/{$case->id}")->assertForbidden();
-            $this->get("/app/dividas/{$this->debt->id}?aba=serasa")->assertOk()->assertDontSee('Notificações')->assertDontSee('Solicitar negativação');
-            $this->get('/app')->assertDontSee('Mesa do Jurídico');
+            $this->get("/app/casos/{$this->debt->id}?aba=serasa")->assertOk()->assertDontSee('Notificações')->assertDontSee('Solicitar negativação');
             Livewire::test(Serasa::class, ['debt' => $this->debt])->assertForbidden();
         }
 
-        $this->actingAs($this->user('school_viewer', 'Escola', $this->school))->get('/app/juridico')->assertRedirect('/portal');
+        $this->actingAs($this->user('school_viewer', 'Escola', $this->school))->get("/app/juridico/casos/{$case->id}")->assertRedirect('/portal');
 
         $this->actingAs($this->lawyer);
-        $this->get('/app')->assertSee('Mesa do Jurídico')->assertSee(route('app.legal.desk'));
-        $this->get('/app/juridico')->assertOk()->assertSee('Prazos a vencer');
-        $this->get('/app/juridico/casos')->assertOk()->assertSee('Resp Silva');
+        $this->get('/app/juridico')->assertRedirect('/app'); // the legal desk became the Painel
+        $this->get('/app/juridico/casos')->assertRedirect('/app/casos?etapa=judicial');
         $this->get("/app/juridico/casos/{$case->id}")->assertOk()->assertSee('Fundamentos.');
-        $this->get("/app/dividas/{$this->debt->id}?aba=serasa")->assertOk()->assertSee('Notificações')->assertSee('Solicitar negativação')->assertDontSee('Jurídico (painel atual)');
+        $this->get("/app/casos/{$this->debt->id}?aba=serasa")->assertOk()->assertSee('Notificações')->assertSee('Solicitar negativação')->assertDontSee('Jurídico (painel atual)');
     }
 
     public function test_serasa_tab_flow_with_private_evidence_and_separation_of_duties(): void
@@ -242,25 +238,28 @@ class WebLegalTest extends TestCase
         $this->assertSame(JudicialCase::STAGE_FILED, $otherCase->fresh()->stage);
     }
 
-    public function test_desk_lists_deadlines_pending_decisions_and_approved_steps(): void
+    public function test_painel_lists_legal_deadlines_pending_decisions_and_approved_steps(): void
     {
         $case = $this->filedCase($this->debt);
         $this->legal()->addCaseEvent($case, ['type' => JudicialCaseEvent::TYPE_HEARING, 'title' => 'Audiência atrasada', 'occurs_at' => '2026-10-18 14:00'], $this->lawyer);
-        $this->legal()->addCaseEvent($case, ['type' => JudicialCaseEvent::TYPE_DEADLINE, 'title' => 'Prazo distante', 'occurs_at' => '2026-12-01 14:00'], $this->lawyer);
+        $this->legal()->addCaseEvent($case, ['type' => JudicialCaseEvent::TYPE_DEADLINE, 'title' => 'Prazo distante', 'occurs_at' => '2026-11-10 14:00'], $this->lawyer);
         $pending = $this->legal()->requestSerasa($this->debt('Resp Pendente'), 'Análise.', $this->lawyer);
         $approved = $this->legal()->requestSerasa($this->debt('Resp Aprovado'), 'Análise.', $this->lawyer);
         $this->legal()->decideSerasa($approved, true, $this->manager);
 
         $this->actingAs($this->lawyer);
-        Livewire::test(Desk::class)
-            ->assertSee('Audiência atrasada')->assertDontSee('Prazo distante')
+        Livewire::test(Painel::class)
+            ->assertSee('Audiência atrasada')->assertDontSee('Prazo distante') // outside the 7-day horizon
             ->assertSeeHtml('font-medium text-danger')
-            ->assertSee('Resp Pendente')->assertSee('Negativação Serasa')
+            ->assertSee('Resp Pendente')->assertSee('Decidir pedido de negativação')
             ->assertSee('Resp Aprovado')->assertSee('Registrar inclusão no Serasa')
             ->assertSee(route('app.legal.cases.show', $case))
             ->assertSee(route('app.debts.show', ['debt' => $pending->debt_id, 'aba' => 'serasa']), false);
 
+        Livewire::test(Painel::class)->set('days', '30')->assertSee('Prazo distante');
+
+        // Legal work never shows up for collectors.
         $this->actingAs($this->user('collector', 'Cob'));
-        Livewire::test(Desk::class)->assertForbidden();
+        Livewire::test(Painel::class)->assertDontSee('Resp Pendente')->assertDontSee('Audiência atrasada');
     }
 }

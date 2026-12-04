@@ -46,7 +46,7 @@ class WebAppAuthTest extends TestCase
     public function test_each_audience_lands_in_its_own_area(): void
     {
         $this->login($this->user('collector'))->assertRedirect('/app');
-        $this->get('/app')->assertOk()->assertSee('Mesa do Cobrador')->assertDontSee('Mesa do Jurídico');
+        $this->get('/app')->assertOk()->assertSee('Painel')->assertDontSee('Relatórios gerenciais');
         $this->post('/logout');
 
         $this->login($this->user('school_viewer', School::factory()->create(['name' => 'Escola Alfa'])))->assertRedirect('/portal');

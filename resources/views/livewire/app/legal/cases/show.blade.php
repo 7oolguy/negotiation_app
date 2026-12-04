@@ -6,7 +6,7 @@
 @endphp
 
 <div class="space-y-8">
-    <a href="{{ route('app.legal.cases.index') }}" class="text-sm text-muted hover:text-foreground">← Casos judiciais</a>
+    <a href="{{ route('app.debts.show', $case->debt) }}" class="text-sm text-muted hover:text-foreground">← Voltar ao caso</a>
 
     <x-ui.card>
         <dl class="grid gap-4 sm:grid-cols-4">

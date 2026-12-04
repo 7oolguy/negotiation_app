@@ -5,8 +5,6 @@ namespace Tests\Feature;
 use App\Livewire\App\Debts\Tabs\Judicial;
 use App\Livewire\App\Debts\Tabs\Notices;
 use App\Livewire\App\Debts\Tabs\Serasa;
-use App\Livewire\App\Legal\Cases\Index as JudicialCases;
-use App\Livewire\App\Legal\Desk;
 use App\Models\AuditLog;
 use App\Models\Debt;
 use App\Models\ExtrajudicialNotice;
@@ -20,7 +18,6 @@ use App\Services\LegalEscalationService;
 use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -210,34 +207,6 @@ class Phase9LegalEscalationTest extends TestCase
 
     // ---- Workspace ----
 
-    public function test_workspace_lists_pending_reviews_and_deadlines_inside_the_window(): void
-    {
-        $serasa = $this->legal->requestSerasa($this->debt, 'Análise', $this->lawyer);
-        $case = $this->legal->decideJudicialReview($this->legal->openJudicialReview($this->debt(), 'x', $this->lawyer), true, 'ok', $this->manager);
-        $overdue = $this->legal->addCaseEvent($case, ['type' => 'hearing', 'title' => 'Audiência passada', 'occurs_at' => '2026-10-18 14:00'], $this->lawyer);
-        $soon = $this->legal->addCaseEvent($case, ['type' => 'deadline', 'title' => 'Contestação', 'occurs_at' => '2026-10-27 18:00'], $this->lawyer);
-        $this->legal->addCaseEvent($case, ['type' => 'deadline', 'title' => 'Longe', 'occurs_at' => '2026-11-15 18:00'], $this->lawyer);
-        $this->legal->addCaseEvent($case, ['type' => 'movement', 'title' => 'Juntada', 'occurs_at' => '2026-10-19 10:00'], $this->lawyer);
-
-        $notice = $this->legal->updateNoticeChecklist($this->legal->draftNotice($this->debt, [], $this->lawyer), $this->fullChecklist(), $this->lawyer);
-        $this->legal->sendNotice($notice, ['notice_path' => 'n.pdf', 'delivery_method' => 'email', 'sent_on' => '2026-10-10', 'response_deadline' => '2026-10-22'], $this->lawyer);
-
-        $w = $this->legal->workspace(CarbonImmutable::today());
-
-        $this->assertSame([$serasa->id], $w['serasa_reviews']->pluck('id')->all());
-        $this->assertSame([$case->id], $w['approved_filings']->pluck('id')->all());
-        $this->assertSame([$overdue->id, $soon->id], $w['case_deadlines']->pluck('id')->all());
-        $this->assertSame([$notice->id], $w['notice_deadlines']->pluck('id')->all());
-
-        $this->actingAs($this->lawyer);
-        Livewire::test(Desk::class)->assertOk()->assertSee('Audiência passada')->assertSee('Contestação')->assertDontSee('Longe');
-    }
-
-    // ---- UI and access ----
-
-    // Serasa / notice / judicial actions from the case page and the case page itself
-    // (service rules, separation of duties, private files): WebLegalTest.
-
     public function test_legal_records_are_hidden_from_non_legal_users(): void
     {
         $case = $this->legal->openJudicialReview($this->debt, 'x', $this->lawyer);
@@ -251,8 +220,6 @@ class Phase9LegalEscalationTest extends TestCase
             Livewire::test(Serasa::class, ['debt' => $this->debt])->assertForbidden();
             Livewire::test(Notices::class, ['debt' => $this->debt])->assertForbidden();
             Livewire::test(Judicial::class, ['debt' => $this->debt])->assertForbidden();
-            $this->assertFalse(Gate::allows('use-legal-desk'), $role);
-            Livewire::test(JudicialCases::class)->assertForbidden();
             $this->get(route('legal.serasa-evidence', $serasa))->assertForbidden();
         }
 

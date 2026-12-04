@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\App\CollectorDesk;
 use App\Livewire\App\Debts\Index as DebtsIndex;
 use App\Livewire\App\Debts\Show as DebtShow;
 use App\Livewire\App\Debts\Tabs\Agreements;
+use App\Livewire\App\Painel;
 use App\Models\Agreement;
 use App\Models\CollectionAction;
 use App\Models\CollectionTask;
@@ -79,7 +79,7 @@ class WebCollectorTest extends TestCase
         return $debt;
     }
 
-    public function test_desk_shows_a_collector_only_their_cases_and_tasks(): void
+    public function test_painel_and_casos_show_a_collector_only_their_cases_and_tasks(): void
     {
         $other = $this->debt('Resp Souza');
         app(DebtLifecycleService::class)->assignCollector($other, $this->otherCollector, $this->manager);
@@ -88,16 +88,20 @@ class WebCollectorTest extends TestCase
         $theirs = $lifecycle->scheduleTask($other, $this->otherCollector, 'Tarefa do Beto', now());
 
         $this->actingAs($this->collector);
-        $this->get('/app/mesa')->assertOk()->assertSee('Resp Silva')->assertSee('Ligar de novo')->assertDontSee('Resp Souza')->assertDontSee('Tarefa do Beto');
+        $this->get('/app')->assertOk()->assertSee('Ligar de novo')->assertDontSee('Tarefa do Beto');
+        $this->get('/app/casos')->assertOk()->assertSee('Resp Silva')->assertDontSee('Resp Souza'); // default view: own portfolio
+        $this->get('/app/mesa')->assertRedirect('/app/casos?visao=minha');
 
-        Livewire::test(CollectorDesk::class)->call('completeTask', $theirs->id)->assertNotFound();
-        Livewire::test(CollectorDesk::class)->call('completeTask', $mine->id);
+        Livewire::test(Painel::class)->call('completeTask', $theirs->id)->assertForbidden();
+        Livewire::test(Painel::class)->call('completeTask', $mine->id);
         $this->assertSame(CollectionTask::STATUS_COMPLETED, $mine->refresh()->status);
 
         $this->actingAs($this->manager);
-        Livewire::test(CollectorDesk::class)->assertSee('Resp Souza')->set('collectorId', (string) $this->otherCollector->id)->assertSee('Resp Souza')->assertDontSee('Resp Silva');
+        Livewire::test(Painel::class)->assertSee('Tarefa do Beto')
+            ->set('collectorId', (string) $this->otherCollector->id)->assertSee('Tarefa do Beto')->assertDontSee('Resp Silva');
 
-        $this->actingAs($this->user('finance', 'Fin'))->get('/app/mesa')->assertForbidden();
+        // Finance has no collection tasks of its own.
+        $this->actingAs($this->user('finance', 'Fin'))->get('/app')->assertOk()->assertDontSee('Tarefa do Beto');
     }
 
     public function test_debt_list_finds_unassigned_cases(): void
@@ -105,13 +109,13 @@ class WebCollectorTest extends TestCase
         $this->debt('Resp Livre');
         $this->actingAs($this->manager);
 
-        Livewire::test(DebtsIndex::class)->set('assigned', 'nao')->assertSee('Resp Livre')->assertDontSee('Resp Silva');
+        Livewire::test(DebtsIndex::class)->set('view', 'sem-responsavel')->assertSee('Resp Livre')->assertDontSee('Resp Silva');
     }
 
     public function test_logging_a_contact_with_evidence_and_follow_up(): void
     {
         $this->actingAs($this->collector);
-        $this->get("/app/dividas/{$this->debt->id}")->assertOk()->assertSee('Resp Silva');
+        $this->get("/app/casos/{$this->debt->id}")->assertOk()->assertSee('Resp Silva');
 
         Livewire::test(DebtShow::class, ['debt' => $this->debt])
             ->call('open', 'log')
@@ -194,9 +198,9 @@ class WebCollectorTest extends TestCase
     {
         $viewer = $this->user('school_viewer', 'Escola');
         $viewer->schools()->attach($this->school);
-        $this->actingAs($viewer)->get("/app/dividas/{$this->debt->id}")->assertRedirect('/portal');
+        $this->actingAs($viewer)->get("/app/casos/{$this->debt->id}")->assertRedirect('/portal');
 
-        $this->actingAs($this->collector)->get('/app/dividas/999999')->assertNotFound();
+        $this->actingAs($this->collector)->get('/app/casos/999999')->assertNotFound();
     }
 
     public function test_staff_records_a_payment_for_finance_to_check(): void
@@ -224,7 +228,7 @@ class WebCollectorTest extends TestCase
     {
         $this->debt->update(['principal_cents' => 150000, 'interest_cents' => 5000, 'fine_cents' => 3000, 'correction_cents' => 2000]);
 
-        $this->actingAs($this->collector)->get("/app/dividas/{$this->debt->id}")->assertOk()
+        $this->actingAs($this->collector)->get("/app/casos/{$this->debt->id}")->assertOk()
             ->assertSee('R$ 1.600,00')->assertSee('Principal R$ 1.500,00')->assertSee('juros R$ 50,00')
             ->assertSee('multa R$ 30,00')->assertSee('correção R$ 20,00');
     }
