@@ -17,17 +17,15 @@ return new class extends Migration
             $table->unsignedInteger('version_number');
             $table->date('effective_from')->nullable();
             $table->date('effective_to')->nullable();
-            
+
             // Rate structure
             $table->string('rate_type')->nullable(); // e.g. percentage, fixed, tiered
             $table->unsignedInteger('rate_bps')->nullable(); // basis points (100bps = 1%)
             $table->unsignedBigInteger('fixed_fee_cents')->nullable(); // centavos
             $table->json('rate_tiers')->nullable();
 
-            // Attribution & billing rules
-            $table->unsignedInteger('attribution_window_days')->nullable();
-            $table->json('eligible_components')->nullable(); // e.g. ['principal', 'interest', 'fine']
-            $table->string('psp_fee_treatment')->nullable(); // e.g. deduct_from_school, deduct_from_commission
+            // Fee base and billing rules
+            $table->json('eligible_components')->nullable(); // debt components the fee applies to, e.g. ['principal', 'interest', 'fine']
             $table->unsignedTinyInteger('billing_closing_day')->nullable(); // 1..31
             $table->json('approval_rules')->nullable(); // discount/installment limits, manual approval flags
 

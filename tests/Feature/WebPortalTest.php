@@ -5,28 +5,17 @@ namespace Tests\Feature;
 use App\Livewire\Portal\Dashboard;
 use App\Livewire\Portal\Debts\Index as DebtsIndex;
 use App\Livewire\Portal\Debts\Show as DebtShow;
-use App\Livewire\Portal\Invoices\Index as InvoicesIndex;
-use App\Livewire\Portal\Invoices\Show as InvoiceShow;
 use App\Livewire\Portal\Statement;
-use App\Models\AttributionDecision;
 use App\Models\CollectionAction;
 use App\Models\CommercialContract;
-use App\Models\CommissionDispute;
-use App\Models\CommissionInvoice;
 use App\Models\Debt;
-use App\Models\ExternalPaymentReport;
 use App\Models\Guardian;
+use App\Models\Payment;
 use App\Models\School;
-use App\Models\SchoolPaymentAccount;
 use App\Models\Student;
 use App\Models\User;
-use App\Payments\Providers\FakePaymentProvider;
-use App\Services\AttributionService;
-use App\Services\ChargeService;
 use App\Services\ContractVersioningService;
-use App\Services\DebtLifecycleService;
-use App\Services\MonthlyClosingService;
-use App\Services\PaymentReconciliationService;
+use App\Services\PaymentService;
 use App\Support\MoneyInput;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -57,7 +46,6 @@ class WebPortalTest extends TestCase
     {
         parent::setUp();
         $this->withoutVite();
-        config(['payments.providers.fake.webhook_secret' => 'test-secret']);
         $this->travelTo(CarbonImmutable::parse('2026-10-10 10:00'));
 
         $this->schoolA = School::factory()->create(['name' => 'Escola A']);
@@ -96,17 +84,13 @@ class WebPortalTest extends TestCase
         return $debt;
     }
 
-    /** R$ 600 via Avenca + R$ 300 paid directly to the school, both confirmed. */
+    /** R$ 600 received by the office + R$ 300 received by the school, both confirmed. */
     private function payments(): void
     {
-        $account = SchoolPaymentAccount::create(['school_id' => $this->schoolA->id, 'provider' => 'fake', 'provider_account_ref' => 'acc',
-            'beneficiary_name' => 'Escola A', 'beneficiary_document' => '00000000000191', 'verification_status' => 'verified']);
-        $charge = app(ChargeService::class)->issue($account, [['debt' => $this->debt, 'amount_cents' => 60000]], 'pix', CarbonImmutable::today()->addDay(), $this->user('manager'));
-        $body = json_encode(['id' => 'evt_1', 'type' => 'payment_confirmed', 'charge_id' => $charge->provider_charge_id, 'transaction_id' => 'tx_1', 'amount_cents' => 60000]);
-        $this->call('POST', route('webhooks.payments', 'fake'), server: ['CONTENT_TYPE' => 'application/json', 'HTTP_X_FAKE_SIGNATURE' => FakePaymentProvider::sign($body)], content: $body)->assertOk();
-
-        $reconciliation = app(PaymentReconciliationService::class);
-        $reconciliation->verifyExternalReport($reconciliation->reportExternalPayment($this->debt, 30000, CarbonImmutable::today(), $this->finance), 30000, $this->finance, 'Extrato.');
+        $service = app(PaymentService::class);
+        foreach ([[60000, Payment::RECEIVED_BY_OFFICE], [30000, Payment::RECEIVED_BY_SCHOOL]] as [$cents, $receivedBy]) {
+            $service->confirm($service->record($this->debt, $cents, CarbonImmutable::today(), $receivedBy, $this->finance), $cents, $this->finance, 'Extrato.');
+        }
     }
 
     public function test_money_input_parses_brazilian_amounts_without_floats(): void
@@ -165,50 +149,11 @@ class WebPortalTest extends TestCase
             ->set('evidence', UploadedFile::fake()->create('comprovante.pdf', 50, 'application/pdf'))
             ->call('report')->assertHasNoErrors()->assertSee('Pagamento informado');
 
-        $report = ExternalPaymentReport::sole();
-        $this->assertSame([30000, 'pending', 'pix', (int) $this->viewer->id], [$report->reported_amount_cents, $report->status, $report->payment_method, (int) $report->reported_by]);
-        Storage::disk('private')->assertExists($report->evidence_path);
-        $this->assertSame(0, (int) $this->debt->paymentAllocations()->sum('amount_cents'), 'a report is not money until finance verifies it');
-    }
-
-    public function test_invoices_are_scoped_and_commission_can_be_contested_once(): void
-    {
-        $this->payments();
-        $action = app(DebtLifecycleService::class)->logAction($this->debt, ['channel' => 'phone', 'outcome' => 'promise_to_pay', 'acted_at' => now()->subDays(5)], $this->user('collector'));
-        foreach (AttributionDecision::all() as $decision) {
-            app(AttributionService::class)->decide($decision, true, $this->finance, 'Contato documentado.', [$action->id]);
-        }
-        $this->travelTo(CarbonImmutable::parse('2026-11-05'));
-        $invoiceA = app(MonthlyClosingService::class)->close($this->schoolA, CarbonImmutable::parse('2026-10-01'), $this->finance);
-        $invoiceB = CommissionInvoice::create(['school_id' => $this->schoolB->id, 'period_start' => '2026-10-01', 'period_end' => '2026-10-31', 'total_cents' => 1]);
-
-        $this->actingAs($this->viewer);
-        Livewire::test(InvoicesIndex::class)->assertSee('R$ 90,00')->assertDontSee('R$ 0,01');
-        $this->get("/portal/faturas/{$invoiceA->id}")->assertOk()->assertSee('Aluno Gama');
-        $this->get("/portal/faturas/{$invoiceB->id}")->assertNotFound();
-
-        $entry = $invoiceA->lines()->first()->entry;
-        Livewire::test(InvoiceShow::class, ['invoice' => $invoiceA])
-            ->set('contesting', $entry->id)->set('reason', '')->call('contest')->assertHasErrors('reason')
-            ->set('reason', 'Responsável pagou por iniciativa própria.')->call('contest')->assertHasNoErrors()
-            ->assertSee('Em análise')->assertDontSee('Enviar contestação');
-
-        $this->assertSame([CommissionDispute::STATUS_OPEN, (int) $this->viewer->id], [CommissionDispute::sole()->status, (int) CommissionDispute::sole()->opened_by]);
-
-        // A second dispute on the same entry is refused by the service.
-        Livewire::test(InvoiceShow::class, ['invoice' => $invoiceA])
-            ->set('contesting', $entry->id)->set('reason', 'De novo, por favor.')->call('contest')->assertHasErrors('reason');
-        $this->assertSame(1, CommissionDispute::count());
-    }
-
-    public function test_forged_entry_id_from_another_invoice_is_rejected(): void
-    {
-        $invoice = CommissionInvoice::create(['school_id' => $this->schoolA->id, 'period_start' => '2026-09-01', 'period_end' => '2026-09-30', 'total_cents' => 0]);
-        $this->actingAs($this->viewer);
-
-        Livewire::test(InvoiceShow::class, ['invoice' => $invoice])
-            ->set('contesting', 999)->set('reason', 'Tentativa forjada.')->call('contest')->assertNotFound();
-        $this->assertSame(0, CommissionDispute::count());
+        $payment = Payment::sole();
+        $this->assertSame([30000, Payment::STATUS_REPORTED, 'pix', Payment::RECEIVED_BY_SCHOOL, (int) $this->viewer->id],
+            [$payment->amount_cents, $payment->status, $payment->method, $payment->received_by, (int) $payment->reported_by]);
+        Storage::disk('private')->assertExists($payment->evidence_path);
+        $this->assertSame(0, (int) $this->debt->paymentAllocations()->sum('amount_cents'), 'a record is not money until finance confirms it');
     }
 
     public function test_statement_shows_receipts_and_ignores_forged_school_in_url(): void
@@ -225,6 +170,6 @@ class WebPortalTest extends TestCase
     public function test_staff_is_kept_out_of_the_portal(): void
     {
         $this->actingAs($this->finance)->get('/portal/dividas')->assertRedirect('/app');
-        $this->actingAs($this->finance)->get('/portal/faturas/1')->assertRedirect('/app');
+        $this->actingAs($this->finance)->get('/portal/prestacao-de-contas')->assertRedirect('/app');
     }
 }

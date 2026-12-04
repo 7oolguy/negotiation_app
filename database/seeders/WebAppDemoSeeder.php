@@ -3,25 +3,19 @@
 namespace Database\Seeders;
 
 use App\Models\Agreement;
-use App\Models\AttributionDecision;
 use App\Models\CollectionAction;
 use App\Models\CommercialContract;
-use App\Models\CommissionEntry;
 use App\Models\Debt;
 use App\Models\Guardian;
-use App\Models\ProviderWebhookEvent;
+use App\Models\Payment;
 use App\Models\School;
-use App\Models\SchoolPaymentAccount;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\AgreementService;
-use App\Services\AttributionService;
-use App\Services\ChargeService;
 use App\Services\ContractVersioningService;
 use App\Services\DebtLifecycleService;
 use App\Services\LegalEscalationService;
-use App\Services\MonthlyClosingService;
-use App\Services\PaymentReconciliationService;
+use App\Services\PaymentService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -88,8 +82,7 @@ class WebAppDemoSeeder extends Seeder
     private function business(School $school, School $otherSchool, array $u): void
     {
         $lifecycle = app(DebtLifecycleService::class);
-        $reconciliation = app(PaymentReconciliationService::class);
-        $attribution = app(AttributionService::class);
+        $payments = app(PaymentService::class);
         $legal = app(LegalEscalationService::class);
 
         $contract = CommercialContract::create(['school_id' => $school->id, 'reference_code' => 'DEMO-CT', 'status' => 'active']);
@@ -97,22 +90,14 @@ class WebAppDemoSeeder extends Seeder
             'rate_type' => 'percentage', 'rate_bps' => 1000,
             'approval_rules' => ['max_discount_bps' => '1000', 'max_installments' => '6', 'min_entry_bps' => '2000'],
         ]);
-        $account = SchoolPaymentAccount::create([
-            'school_id' => $school->id, 'provider' => 'fake', 'provider_account_ref' => 'demo-acc-'.$school->id,
-            'beneficiary_name' => $school->name, 'beneficiary_document' => '00000000000191', 'verification_status' => SchoolPaymentAccount::STATUS_VERIFIED,
-        ]);
 
-        // Last month: a recovery attributed to a documented contact, month closed, and the school contests it.
+        // Last month: paid in full to the office after a documented contact (settled, appears in last month's statement).
         $lastMonth = CarbonImmutable::today()->subMonthNoOverflow()->startOfMonth()->addDays(9)->setTime(10, 0);
-        $this->at($lastMonth, function () use ($school, $account, $u, $lifecycle, $reconciliation, $attribution): void {
+        $this->at($lastMonth, function () use ($school, $u, $lifecycle, $payments): void {
             $debt = $this->debt($school, 'DEMO-004', 'Paula Ramos', 'Lucas Ramos', 80000, $u['collector'], $u['manager']);
-            $action = $lifecycle->logAction($debt, ['channel' => CollectionAction::CHANNEL_WHATSAPP, 'outcome' => 'promise_to_pay', 'notes' => 'Prometeu quitar na semana.', 'acted_at' => now()->subDays(3)], $u['collector']);
-            $this->pay($account, $debt, 80000, 'demo-tx-004', $u['manager'], $reconciliation);
-            $attribution->decide(AttributionDecision::where('debt_id', $debt->id)->firstOrFail(), true, $u['finance'], 'Contato documentado antes do pagamento.', [$action->id]);
+            $lifecycle->logAction($debt, ['channel' => CollectionAction::CHANNEL_WHATSAPP, 'outcome' => 'promise_to_pay', 'notes' => 'Prometeu quitar na semana.', 'acted_at' => now()->subDays(3)], $u['collector']);
+            $this->pay($debt, 80000, Payment::RECEIVED_BY_OFFICE, $u, $payments);
         });
-        app(MonthlyClosingService::class)->close($school, $lastMonth, $u['finance']);
-        $entry = CommissionEntry::where('school_id', $school->id)->where('type', CommissionEntry::TYPE_COMMISSION)->firstOrFail();
-        $attribution->openDispute($entry, 'O responsável diz que pagou por iniciativa própria.', $u['school']);
 
         // Active case for the collector desk: contacts, a task due today, an internal note.
         $d1 = $this->debt($school, 'DEMO-001', 'Maria Souza', 'João Souza', 150000, $u['collector'], $u['manager'], installments: 3);
@@ -130,15 +115,14 @@ class WebAppDemoSeeder extends Seeder
             'installments_count' => 8, 'first_due_date' => today()->addDays(10)->toDateString(), 'notes' => 'Desconto acima do limite: precisa de aprovação.',
         ], $u['manager']);
 
-        // Pix issued and partially paid this month: the payment waits in the attribution queue.
+        // Partially paid to the school this month (confirmed).
         $d3 = $this->debt($school, 'DEMO-003', 'Renata Alves', 'Pedro Alves', 120000, $u['collector2'], $u['manager']);
         $lifecycle->logAction($d3, ['channel' => CollectionAction::CHANNEL_EMAIL, 'outcome' => 'message_sent', 'acted_at' => now()->subDays(4)], $u['collector2']);
-        $this->pay($account, $d3, 40000, 'demo-tx-003', $u['manager'], $reconciliation);
-        app(ChargeService::class)->issue($account, [['debt' => $d3, 'amount_cents' => 80000]], 'boleto', CarbonImmutable::today()->addDays(5), $u['collector2']);
+        $this->pay($d3, 40000, Payment::RECEIVED_BY_SCHOOL, $u, $payments);
 
-        // The school says it was paid directly: waits for finance to verify.
+        // The school says it was paid: waits for finance to check.
         $d5 = $this->debt($school, 'DEMO-005', 'Sérgio Melo', 'Clara Melo', 60000, $u['collector2'], $u['manager']);
-        $reconciliation->reportExternalPayment($d5, 60000, CarbonImmutable::today()->subDays(2), $u['school'], ['payment_method' => 'pix']);
+        $payments->record($d5, 60000, CarbonImmutable::today()->subDays(2), Payment::RECEIVED_BY_SCHOOL, $u['school'], ['method' => 'pix']);
 
         // Disputed by the guardian: collection paused.
         $d6 = $this->debt($school, 'DEMO-006', 'Tiago Nunes', 'Lara Nunes', 90000, $u['collector'], $u['manager']);
@@ -191,16 +175,15 @@ class WebAppDemoSeeder extends Seeder
         return $debt;
     }
 
-    /** Charge + confirmed provider event, processed like a webhook (fake provider). */
-    private function pay(SchoolPaymentAccount $account, Debt $debt, int $cents, string $tx, User $operator, PaymentReconciliationService $reconciliation): void
+    /**
+     * Payment recorded by the collector and confirmed by finance, as in real use.
+     *
+     * @param  array<string, User>  $u
+     */
+    private function pay(Debt $debt, int $cents, string $receivedBy, array $u, PaymentService $payments): void
     {
-        $charge = app(ChargeService::class)->issue($account, [['debt' => $debt, 'amount_cents' => $cents]], 'pix', CarbonImmutable::today()->addDay(), $operator);
-        $payload = ['id' => "evt-{$tx}", 'type' => 'payment_confirmed', 'charge_id' => $charge->provider_charge_id, 'transaction_id' => $tx, 'amount_cents' => $cents, 'fee_cents' => 99, 'occurred_at' => now()->toIso8601String()];
-
-        $reconciliation->process(ProviderWebhookEvent::create([
-            'provider' => 'fake', 'idempotency_key' => $payload['id'], 'event_type' => $payload['type'],
-            'provider_charge_id' => $payload['charge_id'], 'provider_transaction_id' => $tx, 'payload' => $payload,
-        ]));
+        $payment = $payments->record($debt, $cents, CarbonImmutable::today(), $receivedBy, $u['collector'], ['method' => 'pix']);
+        $payments->confirm($payment, $cents, $u['finance'], 'Conferido no extrato.');
     }
 
     /** Run $fn with the clock at $moment (records dated in a past month), then restore it. */

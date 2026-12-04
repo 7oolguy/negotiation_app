@@ -3,9 +3,8 @@
     use App\Models\Agreement;
     use App\Models\CollectionAction;
     use App\Models\Debt;
-    use App\Models\PaymentTransaction;
+    use App\Models\Payment;
     use App\Support\DebtPresenter;
-    use App\Livewire\Portal\Debts\Show;
 
     $closed = in_array($debt->status, [Debt::STATUS_SETTLED, Debt::STATUS_WRITTEN_OFF], true);
 @endphp
@@ -30,14 +29,14 @@
                 @endif
             </div>
             <div><dt class="text-sm text-muted">Valor original</dt><dd class="font-heading text-lg font-bold tabular-nums">{{ Money::brl($debt->totalAmountCents()) }}</dd></div>
-            <div><dt class="text-sm text-muted">Recebido (confirmado)</dt><dd class="font-heading text-lg font-bold tabular-nums text-success">{{ Money::brl((int) $debt->paymentAllocations->sum('amount_cents')) }}</dd></div>
-            <div><dt class="text-sm text-muted">Saldo original em aberto</dt><dd class="font-heading text-lg font-bold tabular-nums">{{ Money::brl($closed ? 0 : $debt->remainingCents()) }}</dd></div>
+            <div><dt class="text-sm text-muted">Recebido (confirmado)</dt><dd class="font-heading text-lg font-bold tabular-nums text-success">{{ Money::brl((int) $debt->paymentAllocations()->sum('amount_cents')) }}</dd></div>
+            <div><dt class="text-sm text-muted">Saldo em aberto</dt><dd class="font-heading text-lg font-bold tabular-nums">{{ Money::brl($closed ? 0 : $debt->remainingCents()) }}</dd></div>
         </dl>
     </x-ui.card>
 
     <x-ui.section title="Pagamento recebido pela escola" description="Use quando o responsável pagou diretamente à escola. O escritório confere antes de dar baixa.">
         @foreach ($pendingReports as $report)
-            <x-ui.alert>Informado em {{ $report->created_at->format('d/m/Y') }}: {{ Money::brl($report->reported_amount_cents) }} pago em {{ $report->paid_on->format('d/m/Y') }}, aguardando conferência.</x-ui.alert>
+            <x-ui.alert>Informado em {{ $report->created_at->format('d/m/Y') }}: {{ Money::brl($report->amount_cents) }} pago em {{ $report->paid_on->format('d/m/Y') }}, aguardando conferência.</x-ui.alert>
         @endforeach
 
         @if (! $reporting)
@@ -47,7 +46,7 @@
                 <form wire:submit="report" class="space-y-4">
                     <x-ui.input name="amount" label="Valor pago (R$)" placeholder="1.250,00" inputmode="decimal" wire:model="amount" required />
                     <x-ui.input name="paidOn" type="date" label="Data do pagamento" :max="today()->toDateString()" wire:model="paidOn" required />
-                    <x-ui.select name="method" label="Forma" :options="Show::METHODS" placeholder="Não informar" wire:model="method" />
+                    <x-ui.select name="method" label="Forma" :options="Payment::METHODS" placeholder="Não informar" wire:model="method" />
                     <div class="space-y-1.5">
                         <label for="evidence" class="block text-sm font-medium">Comprovante (PDF ou imagem, até 5 MB)</label>
                         <input id="evidence" type="file" wire:model="evidence" accept=".pdf,.jpg,.jpeg,.png,.webp" class="block w-full text-sm text-muted file:mr-3 file:rounded-bt file:border file:border-border file:bg-background file:px-3 file:py-1.5 file:text-foreground">
@@ -83,16 +82,16 @@
     </x-ui.section>
 
     <x-ui.section title="Pagamentos confirmados">
-        <x-ui.table :empty="$debt->paymentAllocations->isEmpty() ? 'Nenhum pagamento confirmado.' : null">
+        <x-ui.table :empty="$payments->isEmpty() ? 'Nenhum pagamento confirmado.' : null">
             <x-slot:head>
-                <tr><x-ui.th>Data</x-ui.th><x-ui.th>Recebido por</x-ui.th><x-ui.th>Tipo</x-ui.th><x-ui.th align="right">Valor</x-ui.th></tr>
+                <tr><x-ui.th>Pago em</x-ui.th><x-ui.th>Recebido por</x-ui.th><x-ui.th>Situação</x-ui.th><x-ui.th align="right">Valor</x-ui.th></tr>
             </x-slot:head>
-            @foreach ($debt->paymentAllocations->sortByDesc('id') as $allocation)
+            @foreach ($payments as $p)
                 <tr>
-                    <x-ui.td>{{ $allocation->transaction->paid_at->format('d/m/Y') }}</x-ui.td>
-                    <x-ui.td>{{ $allocation->transaction->source === PaymentTransaction::SOURCE_EXTERNAL ? 'Direto à escola' : config('app.name') }}</x-ui.td>
-                    <x-ui.td>{{ $allocation->transaction->type === PaymentTransaction::TYPE_REFUND ? 'Estorno' : 'Pagamento' }}</x-ui.td>
-                    <x-ui.td align="right">{{ Money::brl($allocation->amount_cents) }}</x-ui.td>
+                    <x-ui.td>{{ $p->paid_on->format('d/m/Y') }}</x-ui.td>
+                    <x-ui.td>{{ Payment::RECEIVERS[$p->received_by] ?? $p->received_by }}</x-ui.td>
+                    <x-ui.td><x-ui.badge :tone="$p->statusTone()">{{ Payment::STATUSES[$p->status] }}</x-ui.badge></x-ui.td>
+                    <x-ui.td align="right">{{ Money::brl($p->amount_cents) }}</x-ui.td>
                 </tr>
             @endforeach
         </x-ui.table>

@@ -4,7 +4,7 @@
     use App\Models\CollectionAction;
     use App\Models\CollectionTask;
     use App\Models\Debt;
-    use App\Models\PaymentTransaction;
+    use App\Models\Payment;
     use App\Support\DebtPresenter;
 
     $closed = in_array($debt->status, [Debt::STATUS_SETTLED, Debt::STATUS_WRITTEN_OFF], true);
@@ -46,7 +46,7 @@
             <x-ui.button variant="secondary" type="button" wire:click="open('assign')">Atribuir cobrador</x-ui.button>
         @endif
         <x-ui.button variant="secondary" type="button" wire:click="open('task')">Nova tarefa</x-ui.button>
-        <x-ui.button variant="secondary" type="button" wire:click="open('report')">Informar pagamento externo</x-ui.button>
+        <x-ui.button variant="secondary" type="button" wire:click="open('report')">Registrar pagamento</x-ui.button>
     </div>
 
     @if ($flash)
@@ -115,13 +115,14 @@
 
                 @case('report')
                     <form wire:submit="reportPayment" class="space-y-4">
-                        <h2 class="font-semibold">Informar pagamento externo</h2>
-                        <p class="text-sm text-muted">Use quando o responsável diz que pagou direto à escola. Fica pendente até o financeiro conferir; comprovante sozinho não confirma o pagamento.</p>
+                        <h2 class="font-semibold">Registrar pagamento</h2>
+                        <p class="text-sm text-muted">Fica aguardando conferência até o financeiro confirmar; comprovante sozinho não confirma o pagamento.</p>
                         <div class="grid gap-4 sm:grid-cols-2">
                             <x-ui.input name="reportAmount" label="Valor pago (R$)" placeholder="1.250,00" inputmode="decimal" wire:model="reportAmount" />
                             <x-ui.input name="reportPaidOn" type="date" label="Data do pagamento" :max="today()->toDateString()" wire:model="reportPaidOn" />
+                            <x-ui.select name="reportReceivedBy" label="Recebido por" :options="Payment::RECEIVERS" wire:model="reportReceivedBy" />
+                            <x-ui.select name="reportMethod" label="Forma" :options="Payment::METHODS" placeholder="Não informar" wire:model="reportMethod" />
                         </div>
-                        <x-ui.select name="reportMethod" label="Forma" :options="\App\Livewire\Portal\Debts\Show::METHODS" placeholder="Não informar" wire:model="reportMethod" />
                         <div class="space-y-1.5">
                             <label for="reportEvidence" class="block text-sm font-medium">Comprovante (PDF ou imagem, até 5 MB)</label>
                             <input id="reportEvidence" type="file" wire:model="reportEvidence" accept=".pdf,.jpg,.jpeg,.png,.webp" class="block w-full text-sm text-muted file:mr-3 file:rounded-bt file:border file:border-border file:bg-background file:px-3 file:py-1.5 file:text-foreground">
@@ -197,10 +198,6 @@
                 <livewire:app.debts.tabs.agreements :debt="$debt" :key="'agreements-'.$debt->id" />
                 @break
 
-            @case('cobrancas')
-                <livewire:app.debts.tabs.charges :debt="$debt" :key="'charges-'.$debt->id" />
-                @break
-
             {{-- Legal tabs: only in $tabs for the legal team; the components re-check it. --}}
             @case('serasa')
                 <livewire:app.debts.tabs.serasa :debt="$debt" :key="'serasa-'.$debt->id" />
@@ -215,17 +212,25 @@
                 @break
 
             @case('pagamentos')
-                <x-ui.table :empty="$allocations->isEmpty() ? 'Nenhum pagamento confirmado.' : null">
-                    <x-slot:head><tr><x-ui.th>Data</x-ui.th><x-ui.th>Origem</x-ui.th><x-ui.th>Tipo</x-ui.th><x-ui.th align="right">Valor</x-ui.th></tr></x-slot:head>
-                    @foreach ($allocations as $allocation)
-                        <tr wire:key="alloc-{{ $allocation->id }}">
-                            <x-ui.td>{{ $allocation->transaction->paid_at->format('d/m/Y') }}</x-ui.td>
-                            <x-ui.td>{{ $allocation->transaction->source === PaymentTransaction::SOURCE_EXTERNAL ? 'Direto à escola' : config('app.name') }}</x-ui.td>
-                            <x-ui.td>{{ $allocation->transaction->type === PaymentTransaction::TYPE_REFUND ? 'Estorno' : 'Pagamento' }}</x-ui.td>
-                            <x-ui.td align="right">{{ Money::brl($allocation->amount_cents) }}</x-ui.td>
-                        </tr>
-                    @endforeach
-                </x-ui.table>
+                <div class="space-y-3">
+                    @if ($canReviewPayments && $payments->contains('status', Payment::STATUS_REPORTED))
+                        <x-ui.alert>Há pagamentos aguardando conferência. <a class="underline" href="{{ route('app.payments') }}">Conferir em Pagamentos</a></x-ui.alert>
+                    @endif
+                    <x-ui.table :empty="$payments->isEmpty() ? 'Nenhum pagamento registrado.' : null">
+                        <x-slot:head><tr><x-ui.th>Pago em</x-ui.th><x-ui.th>Recebido por</x-ui.th><x-ui.th>Forma</x-ui.th><x-ui.th align="right">Valor</x-ui.th><x-ui.th>Situação</x-ui.th><x-ui.th>Informado por</x-ui.th><x-ui.th></x-ui.th></tr></x-slot:head>
+                        @foreach ($payments as $p)
+                            <tr wire:key="payment-{{ $p->id }}">
+                                <x-ui.td>{{ $p->paid_on->format('d/m/Y') }}</x-ui.td>
+                                <x-ui.td>{{ Payment::RECEIVERS[$p->received_by] ?? $p->received_by }}</x-ui.td>
+                                <x-ui.td>{{ Payment::METHODS[$p->method] ?? '—' }}</x-ui.td>
+                                <x-ui.td align="right">{{ Money::brl($p->amount_cents) }}</x-ui.td>
+                                <x-ui.td><x-ui.badge :tone="$p->statusTone()">{{ Payment::STATUSES[$p->status] ?? $p->status }}</x-ui.badge></x-ui.td>
+                                <x-ui.td>{{ $p->reporter?->name ?? '—' }}</x-ui.td>
+                                <x-ui.td align="right">@if ($p->evidence_path && ($canReviewPayments || $p->reported_by === auth()->id()))<a class="text-muted hover:text-foreground" href="{{ route('payments.evidence', $p) }}" target="_blank">Comprovante</a>@endif</x-ui.td>
+                            </tr>
+                        @endforeach
+                    </x-ui.table>
+                </div>
                 @break
 
             @case('atribuicoes')

@@ -43,16 +43,6 @@ class VersionsRelationManager extends RelationManager
                     ->label('Valor fixo (centavos)')
                     ->numeric()
                     ->minValue(0),
-                TextInput::make('attribution_window_days')
-                    ->numeric()
-                    ->minValue(0),
-                Select::make('psp_fee_treatment')
-                    ->options([
-                        'deduct_from_school' => 'Descontar da escola',
-                        'deduct_from_commission' => 'Descontar da comissão',
-                        'absorb_by_system' => 'Absorvido pelo sistema',
-                        'split' => 'Dividido',
-                    ]),
                 TextInput::make('billing_closing_day')
                     ->numeric()
                     ->minValue(1)

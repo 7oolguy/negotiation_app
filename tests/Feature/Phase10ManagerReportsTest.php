@@ -7,8 +7,8 @@ use App\Models\CollectionAction;
 use App\Models\Debt;
 use App\Models\DebtAssignment;
 use App\Models\Guardian;
+use App\Models\Payment;
 use App\Models\PaymentAllocation;
-use App\Models\PaymentTransaction;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\User;
@@ -68,12 +68,11 @@ class Phase10ManagerReportsTest extends TestCase
 
     private function pay(Debt $debt, int $cents): PaymentAllocation
     {
-        $tx = PaymentTransaction::create([
-            'source' => 'platform', 'type' => 'payment', 'provider' => 'fake', 'provider_transaction_id' => uniqid('tx-'),
-            'amount_cents' => $cents, 'status' => 'confirmed', 'paid_at' => now(),
+        $payment = Payment::create([
+            'debt_id' => $debt->id, 'amount_cents' => $cents, 'paid_on' => today(), 'received_by' => Payment::RECEIVED_BY_SCHOOL, 'status' => Payment::STATUS_CONFIRMED,
         ]);
 
-        return PaymentAllocation::create(['payment_transaction_id' => $tx->id, 'debt_id' => $debt->id, 'amount_cents' => $cents]);
+        return PaymentAllocation::create(['payment_id' => $payment->id, 'debt_id' => $debt->id, 'amount_cents' => $cents]);
     }
 
     private function act(Debt $debt, string $channel, string $outcome, string $at, ?User $user = null): void
@@ -111,7 +110,7 @@ class Phase10ManagerReportsTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-10-10 10:00'));
         $paid = $this->pay($a, 30000);
         PaymentAllocation::create([ // refund of R$ 50 in the period
-            'payment_transaction_id' => $paid->payment_transaction_id, 'debt_id' => $a->id,
+            'payment_id' => $paid->payment_id, 'debt_id' => $a->id,
             'reverses_allocation_id' => $paid->id, 'amount_cents' => -5000,
         ]);
         $this->pay($b, 50000);

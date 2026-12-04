@@ -42,7 +42,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'legal' => [
             'Debt' => self::READ, 'Student' => self::READ, 'Guardian' => self::READ,
         ],
-        // Reconciliation, commission and invoices per school and contract.
+        // Checks payments and builds each school's statement.
         'finance' => [
             'Debt' => self::READ, 'Student' => self::READ, 'Guardian' => self::READ,
             'School' => self::READ, 'LegalEntity' => self::READ, 'CommercialContract' => self::READ,

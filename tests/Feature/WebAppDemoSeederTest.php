@@ -3,12 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\Agreement;
-use App\Models\AttributionDecision;
-use App\Models\CommissionDispute;
 use App\Models\Debt;
-use App\Models\ExternalPaymentReport;
 use App\Models\Guardian;
 use App\Models\JudicialCase;
+use App\Models\Payment;
 use App\Models\SerasaRecord;
 use App\Models\Student;
 use App\Models\User;
@@ -24,13 +22,13 @@ class WebAppDemoSeederTest extends TestCase
     public function test_demo_data_covers_every_area_and_reseeding_adds_nothing(): void
     {
         $this->seed(WebAppDemoSeeder::class);
-        $counts = fn (): array => [Debt::count(), Agreement::count(), CommissionDispute::count(), User::count()];
+        $counts = fn (): array => [Debt::count(), Agreement::count(), Payment::count(), User::count()];
         $before = $counts();
 
         $this->assertSame(Agreement::STATUS_PENDING_APPROVAL, Agreement::sole()->status);
-        $this->assertSame(1, AttributionDecision::where('status', AttributionDecision::STATUS_PENDING)->count());
-        $this->assertSame(1, ExternalPaymentReport::where('status', 'pending')->count());
-        $this->assertSame(1, CommissionDispute::where('status', CommissionDispute::STATUS_OPEN)->count());
+        $this->assertSame(1, Payment::where('status', Payment::STATUS_REPORTED)->count());
+        $this->assertSame(2, Payment::where('status', Payment::STATUS_CONFIRMED)->count());
+        $this->assertSame(Debt::STATUS_SETTLED, Debt::where('external_reference', 'DEMO-004')->sole()->status);
         $this->assertSame(SerasaRecord::STATUS_PENDING_REVIEW, SerasaRecord::sole()->status);
         $this->assertSame(JudicialCase::STAGE_FILING_APPROVED, JudicialCase::sole()->stage);
         $this->assertTrue(Debt::where('external_reference', 'DEMO-006')->sole()->is_disputed);

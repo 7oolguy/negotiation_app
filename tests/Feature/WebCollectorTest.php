@@ -6,17 +6,14 @@ use App\Livewire\App\CollectorDesk;
 use App\Livewire\App\Debts\Index as DebtsIndex;
 use App\Livewire\App\Debts\Show as DebtShow;
 use App\Livewire\App\Debts\Tabs\Agreements;
-use App\Livewire\App\Debts\Tabs\Charges;
 use App\Models\Agreement;
 use App\Models\CollectionAction;
 use App\Models\CollectionTask;
 use App\Models\CommercialContract;
 use App\Models\Debt;
-use App\Models\ExternalPaymentReport;
 use App\Models\Guardian;
-use App\Models\PaymentCharge;
+use App\Models\Payment;
 use App\Models\School;
-use App\Models\SchoolPaymentAccount;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\ContractVersioningService;
@@ -181,21 +178,6 @@ class WebCollectorTest extends TestCase
         Livewire::test(Agreements::class, ['debt' => $foreign])->call('show', "cancel:{$agreement->id}")->set('reason', 'x')->call('close', $agreement->id)->assertNotFound();
     }
 
-    public function test_charges_need_a_verified_account_of_the_debts_school(): void
-    {
-        $this->actingAs($this->collector);
-        Livewire::test(Charges::class, ['debt' => $this->debt])->call('startIssue')->assertSee('não tem conta recebedora verificada')
-            ->set('amount', '500,00')->call('issue')->assertHasErrors('accountId');
-
-        SchoolPaymentAccount::create(['school_id' => $this->school->id, 'provider' => 'fake', 'provider_account_ref' => 'acc', 'beneficiary_name' => 'Escola A',
-            'beneficiary_document' => '00000000000191', 'verification_status' => 'verified']);
-        Livewire::test(Charges::class, ['debt' => $this->debt])->call('startIssue')->assertSet('amount', '1.000,00')
-            ->set('amount', '500,00')->call('issue')->assertHasNoErrors()->assertSee('Copiar link do pagador');
-
-        $charge = PaymentCharge::sole();
-        $this->assertSame([50000, PaymentCharge::STATUS_CREATED], [$charge->amount_cents, $charge->status]);
-    }
-
     public function test_case_page_is_closed_to_schools_and_other_schools_ids(): void
     {
         $viewer = $this->user('school_viewer', 'Escola');
@@ -205,21 +187,24 @@ class WebCollectorTest extends TestCase
         $this->actingAs($this->collector)->get('/app/dividas/999999')->assertNotFound();
     }
 
-    public function test_staff_reports_an_external_payment_for_finance_to_verify(): void
+    public function test_staff_records_a_payment_for_finance_to_check(): void
     {
         $this->actingAs($this->collector);
         Livewire::test(DebtShow::class, ['debt' => $this->debt])
             ->call('open', 'report')
             ->set('reportAmount', '12,345')->call('reportPayment')->assertHasErrors('reportAmount')
             ->set('reportAmount', '250,00')->set('reportPaidOn', '2026-10-11')->call('reportPayment')->assertHasErrors('reportPaidOn') // future
-            ->set('reportPaidOn', '2026-10-09')->set('reportMethod', 'dinheiro')
+            ->set('reportPaidOn', '2026-10-09')->set('reportMethod', 'dinheiro')->set('reportReceivedBy', Payment::RECEIVED_BY_OFFICE)
             ->set('reportEvidence', UploadedFile::fake()->create('recibo.pdf', 20, 'application/pdf'))
             ->call('reportPayment')->assertHasNoErrors()->assertSee('Aguardando conferência');
 
-        $report = ExternalPaymentReport::sole();
-        $this->assertSame([25000, 'pending', 'dinheiro', (int) $this->collector->id], [$report->reported_amount_cents, $report->status, $report->payment_method, (int) $report->reported_by]);
-        Storage::disk('private')->assertExists($report->evidence_path);
-        $this->assertSame(0, (int) $this->debt->paymentAllocations()->sum('amount_cents'), 'a report is not money until finance verifies it');
+        $payment = Payment::sole();
+        $this->assertSame([25000, Payment::STATUS_REPORTED, 'dinheiro', Payment::RECEIVED_BY_OFFICE, (int) $this->collector->id],
+            [$payment->amount_cents, $payment->status, $payment->method, $payment->received_by, (int) $payment->reported_by]);
+        Storage::disk('private')->assertExists($payment->evidence_path);
+        $this->assertSame(0, (int) $this->debt->paymentAllocations()->sum('amount_cents'), 'a record is not money until finance confirms it');
+
+        Livewire::test(DebtShow::class, ['debt' => $this->debt])->set('tab', 'pagamentos')->assertSee('Aguardando conferência')->assertSee('Escritório');
     }
 
     /** Regression (was DebtInfolistAmountsTest on the old Filament page): amounts show in BRL, with their breakdown. */

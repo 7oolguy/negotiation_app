@@ -10,7 +10,6 @@
                     <x-ui.nav-link :href="route('portal.dashboard')" :active="request()->routeIs('portal.dashboard')">Início</x-ui.nav-link>
                     <x-ui.nav-link :href="route('portal.debts.index')" :active="request()->routeIs('portal.debts.*')">Dívidas</x-ui.nav-link>
                     <x-ui.nav-link :href="route('portal.statement')" :active="request()->routeIs('portal.statement')">Prestação de contas</x-ui.nav-link>
-                    <x-ui.nav-link :href="route('portal.invoices.index')" :active="request()->routeIs('portal.invoices.*')">Faturas</x-ui.nav-link>
                 </nav>
             </div>
             <x-layouts.user-menu :account-url="route('portal.account')" />

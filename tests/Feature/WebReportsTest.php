@@ -7,8 +7,8 @@ use App\Models\CollectionAction;
 use App\Models\Debt;
 use App\Models\DebtAssignment;
 use App\Models\Guardian;
+use App\Models\Payment;
 use App\Models\PaymentAllocation;
-use App\Models\PaymentTransaction;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\User;
@@ -48,11 +48,10 @@ class WebReportsTest extends TestCase
         foreach (['promise_to_pay', 'no_answer'] as $outcome) {
             CollectionAction::create(['debt_id' => $debt->id, 'user_id' => $collector->id, 'channel' => CollectionAction::CHANNEL_PHONE, 'outcome' => $outcome, 'acted_at' => '2026-10-05 09:00']);
         }
-        $tx = PaymentTransaction::create([
-            'source' => 'platform', 'type' => 'payment', 'provider' => 'fake', 'provider_transaction_id' => uniqid('tx-'),
-            'amount_cents' => 25000, 'status' => 'confirmed', 'paid_at' => now(),
+        $payment = Payment::create([
+            'debt_id' => $debt->id, 'amount_cents' => 25000, 'paid_on' => today(), 'received_by' => Payment::RECEIVED_BY_SCHOOL, 'status' => Payment::STATUS_CONFIRMED,
         ]);
-        PaymentAllocation::create(['payment_transaction_id' => $tx->id, 'debt_id' => $debt->id, 'amount_cents' => 25000]);
+        PaymentAllocation::create(['payment_id' => $payment->id, 'debt_id' => $debt->id, 'amount_cents' => 25000]);
     }
 
     private function user(string $role, string $name, ?School $school = null): User

@@ -4,11 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Agreement;
 use App\Models\CollectionAction;
-use App\Models\CommissionInvoice;
 use App\Models\Debt;
-use App\Models\ExternalPaymentReport;
 use App\Models\ExtrajudicialNotice;
 use App\Models\Guardian;
+use App\Models\Payment;
 use App\Models\School;
 use App\Models\SerasaRecord;
 use App\Models\Student;
@@ -57,8 +56,7 @@ class Phase11AuthorizationMatrixTest extends TestCase
             'original_interest_cents' => 0, 'original_fine_cents' => 0, 'original_correction_cents' => 0,
             'negotiated_total_cents' => 100000, 'first_due_date' => '2026-12-01', 'acceptance_evidence_path' => $file('agreement-evidence/a.pdf'),
         ]);
-        $report = ExternalPaymentReport::create(['debt_id' => $debt->id, 'reported_amount_cents' => 1000, 'paid_on' => '2026-11-01', 'status' => 'pending', 'evidence_path' => $file('external-payment-evidence/r.pdf')]);
-        $invoice = CommissionInvoice::create(['school_id' => $this->schoolB->id, 'period_start' => '2026-10-01', 'period_end' => '2026-10-31', 'total_cents' => 0, 'status' => 'issued']);
+        $payment = Payment::create(['debt_id' => $debt->id, 'amount_cents' => 1000, 'paid_on' => '2026-11-01', 'received_by' => 'school', 'status' => 'reported', 'evidence_path' => $file('payment-evidence/r.pdf')]);
         $serasa = SerasaRecord::create(['debt_id' => $debt->id, 'status' => 'pending_review', 'evidence_path' => $file('legal/serasa/s.pdf')]);
         $notice = ExtrajudicialNotice::create(['debt_id' => $debt->id, 'status' => 'sent', 'document_checklist' => [], 'notice_path' => $file('legal/notices/n.pdf')]);
 
@@ -66,15 +64,12 @@ class Phase11AuthorizationMatrixTest extends TestCase
             'action_evidence' => route('collection-actions.evidence', $public),
             'internal_evidence' => route('collection-actions.evidence', $internal),
             'agreement_evidence' => route('agreements.evidence', $agreement),
-            'external_evidence' => route('external-payments.evidence', $report),
-            'invoice_csv' => route('commission-invoices.csv', $invoice),
-            'invoice_pdf' => route('commission-invoices.pdf', $invoice),
+            'payment_evidence' => route('payments.evidence', $payment),
             'statement_csv' => route('school-statements.csv', [$this->schoolB, '2026-10']),
             'statement_pdf' => route('school-statements.pdf', [$this->schoolB, '2026-10']),
             'serasa_evidence' => route('legal.serasa-evidence', $serasa),
             'notice_document' => route('legal.notice-document', $notice),
             'portal_debt' => route('portal.debts.show', $debt),
-            'portal_invoice' => route('portal.invoices.show', $invoice),
         ];
     }
 
@@ -137,7 +132,7 @@ class Phase11AuthorizationMatrixTest extends TestCase
     {
         // Never: internal notes, guardian acceptance evidence, finance queue evidence, legal documents.
         $this->assertAllowedExactly($this->user('school_viewer', $this->schoolB), [
-            'action_evidence', 'invoice_csv', 'invoice_pdf', 'statement_csv', 'statement_pdf', 'portal_debt', 'portal_invoice',
+            'action_evidence', 'statement_csv', 'statement_pdf', 'portal_debt',
         ], 'school B viewer');
     }
 
@@ -145,7 +140,7 @@ class Phase11AuthorizationMatrixTest extends TestCase
     {
         $this->assertAllowedExactly($this->user('collector'), ['action_evidence', 'internal_evidence', 'agreement_evidence'], 'collector');
         $this->assertAllowedExactly($this->user('finance'), [
-            'action_evidence', 'internal_evidence', 'agreement_evidence', 'external_evidence', 'invoice_csv', 'invoice_pdf', 'statement_csv', 'statement_pdf',
+            'action_evidence', 'internal_evidence', 'agreement_evidence', 'payment_evidence', 'statement_csv', 'statement_pdf',
         ], 'finance');
         $this->assertAllowedExactly($this->user('legal'), ['action_evidence', 'internal_evidence', 'agreement_evidence', 'serasa_evidence', 'notice_document'], 'legal');
     }

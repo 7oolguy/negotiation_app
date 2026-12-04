@@ -11,9 +11,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Operational / productivity figures for managers (Phase 10).
  *
- * These are operational views, not commission math: "recovered" here is
- * confirmed money net of refunds (payment_allocations), regardless of the
- * attribution decision. Commission stays in the ledger (Phase 8).
+ * These are operational views, not fee math: "recovered" here is confirmed
+ * money net of refunds (payment_allocations).
  *
  * Period bounds are inclusive dates; null school = every school.
  */

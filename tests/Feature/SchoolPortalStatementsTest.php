@@ -2,27 +2,16 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\Portal\Invoices\Index as PortalInvoices;
-use App\Livewire\Portal\Invoices\Show as PortalInvoice;
 use App\Livewire\Portal\Statement;
-use App\Models\AttributionDecision;
-use App\Models\CollectionAction;
 use App\Models\CommercialContract;
-use App\Models\CommissionDispute;
-use App\Models\CommissionInvoice;
 use App\Models\Debt;
 use App\Models\Guardian;
+use App\Models\Payment;
 use App\Models\School;
-use App\Models\SchoolPaymentAccount;
 use App\Models\Student;
 use App\Models\User;
-use App\Payments\Providers\FakePaymentProvider;
-use App\Services\AttributionService;
-use App\Services\ChargeService;
 use App\Services\ContractVersioningService;
-use App\Services\DebtLifecycleService;
-use App\Services\MonthlyClosingService;
-use App\Services\PaymentReconciliationService;
+use App\Services\PaymentService;
 use App\Services\SchoolStatementService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -48,7 +37,6 @@ class SchoolPortalStatementsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['payments.providers.fake.webhook_secret' => 'test-secret']);
         $this->withoutVite();
         $this->travelTo(CarbonImmutable::parse('2026-10-10 10:00'));
 
@@ -82,30 +70,25 @@ class SchoolPortalStatementsTest extends TestCase
         return $user;
     }
 
-    /** October: R$ 600 charged; R$ 600 paid via Avenca; R$ 300 paid directly to the school. */
+    /** October: R$ 600 received by the office, R$ 300 by the school, plus one still waiting to be checked. */
     private function octoberActivity(): void
     {
-        $account = SchoolPaymentAccount::create(['school_id' => $this->schoolA->id, 'provider' => 'fake', 'provider_account_ref' => 'acc',
-            'beneficiary_name' => 'Escola A', 'beneficiary_document' => '00000000000191', 'verification_status' => 'verified']);
-        $charge = app(ChargeService::class)->issue($account, [['debt' => $this->debt, 'amount_cents' => 60000]], 'pix', CarbonImmutable::today()->addDay(), $this->user('manager'));
-
-        $body = json_encode(['id' => 'evt_1', 'type' => 'payment_confirmed', 'charge_id' => $charge->provider_charge_id, 'transaction_id' => 'tx_1', 'amount_cents' => 60000]);
-        $this->call('POST', route('webhooks.payments', 'fake'), server: ['CONTENT_TYPE' => 'application/json', 'HTTP_X_FAKE_SIGNATURE' => FakePaymentProvider::sign($body)], content: $body)->assertOk();
-
-        $reconciliation = app(PaymentReconciliationService::class);
-        $reconciliation->verifyExternalReport($reconciliation->reportExternalPayment($this->debt, 30000, CarbonImmutable::today(), $this->finance), 30000, $this->finance, 'Extrato.');
+        $service = app(PaymentService::class);
+        foreach ([[60000, Payment::RECEIVED_BY_OFFICE], [30000, Payment::RECEIVED_BY_SCHOOL]] as [$cents, $receivedBy]) {
+            $service->confirm($service->record($this->debt, $cents, CarbonImmutable::today(), $receivedBy, $this->finance), $cents, $this->finance, 'Extrato.');
+        }
+        $service->record($this->debt, 5000, CarbonImmutable::today(), Payment::RECEIVED_BY_SCHOOL, $this->viewer); // not money yet
     }
 
-    public function test_statement_keeps_charged_negotiated_and_received_apart(): void
+    public function test_statement_keeps_negotiated_and_received_apart_and_splits_who_received(): void
     {
         $this->octoberActivity();
 
         $s = app(SchoolStatementService::class)->forMonth($this->schoolA->id, CarbonImmutable::parse('2026-10-01'));
 
-        $this->assertSame(60000, $s['charged_cents']);
         $this->assertSame(0, $s['negotiated_cents']);
-        $this->assertSame(60000, $s['received_platform_cents']);
-        $this->assertSame(30000, $s['received_direct_cents']);
+        $this->assertSame(60000, $s['received_office_cents']);
+        $this->assertSame(30000, $s['received_school_cents']);
         $this->assertSame(90000, $s['received_cents']);
         $this->assertCount(2, $s['receipts']);
 
@@ -126,7 +109,7 @@ class SchoolPortalStatementsTest extends TestCase
 
         $csv = $this->get(route('school-statements.csv', ['school' => $this->schoolA->id, 'month' => '2026-10']))->assertOk()->streamedContent();
         $this->assertStringContainsString('"Total recebido";900,00', $csv);
-        $this->assertStringContainsString('"Aluno Gama";ERP-77;"Direto à escola";Pagamento;300,00', $csv);
+        $this->assertStringContainsString('"Aluno Gama";ERP-77;Escola;Pagamento;300,00', $csv);
 
         $this->get(route('school-statements.csv', ['school' => $this->schoolB->id, 'month' => '2026-10']))->assertForbidden();
 
@@ -137,41 +120,5 @@ class SchoolPortalStatementsTest extends TestCase
         $this->get(route('school-statements.pdf', ['school' => $this->schoolB->id, 'month' => '2026-10']))->assertForbidden();
         $this->actingAs($this->user('collector'))
             ->get(route('school-statements.csv', ['school' => $this->schoolA->id, 'month' => '2026-10']))->assertForbidden();
-    }
-
-    public function test_school_sees_its_invoices_and_can_contest_a_commission(): void
-    {
-        $this->octoberActivity();
-        $action = app(DebtLifecycleService::class)->logAction($this->debt, [
-            'channel' => CollectionAction::CHANNEL_PHONE, 'outcome' => 'promise_to_pay', 'acted_at' => now()->subDays(5),
-        ], $this->user('collector'));
-        foreach (AttributionDecision::all() as $decision) {
-            app(AttributionService::class)->decide($decision, true, $this->finance, 'Contato documentado.', [$action->id]);
-        }
-
-        $this->travelTo(CarbonImmutable::parse('2026-11-05'));
-        $invoiceA = app(MonthlyClosingService::class)->close($this->schoolA, CarbonImmutable::parse('2026-10-01'), $this->finance);
-        $invoiceB = CommissionInvoice::create(['school_id' => $this->schoolB->id, 'period_start' => '2026-10-01', 'period_end' => '2026-10-31', 'total_cents' => 1]);
-        $this->assertSame(9000, $invoiceA->total_cents);
-
-        $this->actingAs($this->viewer);
-        Livewire::test(PortalInvoices::class)
-            ->assertSee('R$ 90,00')
-            ->assertDontSee('R$ 0,01'); // School B's invoice
-
-        $this->get(route('portal.invoices.show', $invoiceA))->assertOk();
-        $this->get(route('portal.invoices.show', $invoiceB))->assertNotFound();
-        $this->get(route('commission-invoices.csv', $invoiceA))->assertOk();
-        $this->get(route('commission-invoices.csv', $invoiceB))->assertForbidden();
-        $this->assertStringStartsWith('%PDF-', $this->get(route('commission-invoices.pdf', $invoiceA))->assertOk()->getContent());
-        $this->get(route('commission-invoices.pdf', $invoiceB))->assertForbidden();
-
-        $line = $invoiceA->lines()->first();
-        Livewire::test(PortalInvoice::class, ['invoice' => $invoiceA])
-            ->set('contesting', $line->commission_entry_id)->set('reason', 'Responsável pagou por iniciativa própria.')
-            ->call('contest')->assertHasNoErrors()->assertSee('Em análise');
-
-        $this->assertSame(CommissionDispute::STATUS_OPEN, CommissionDispute::sole()->status);
-        $this->assertSame((int) $this->viewer->id, (int) CommissionDispute::sole()->opened_by);
     }
 }

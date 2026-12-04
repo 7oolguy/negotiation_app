@@ -2,32 +2,22 @@
 
 use App\Http\Controllers\AgreementEvidenceController;
 use App\Http\Controllers\CollectionEvidenceController;
-use App\Http\Controllers\CommissionInvoiceCsvController;
-use App\Http\Controllers\CommissionInvoicePdfController;
-use App\Http\Controllers\ExternalPaymentEvidenceController;
 use App\Http\Controllers\LegalDocumentController;
-use App\Http\Controllers\PayerPaymentController;
-use App\Http\Controllers\PaymentWebhookController;
+use App\Http\Controllers\PaymentEvidenceController;
 use App\Http\Controllers\SchoolStatementCsvController;
 use App\Http\Controllers\SchoolStatementPdfController;
 use App\Http\Controllers\StaffHomeController;
 use App\Livewire\App\CollectorDesk;
 use App\Livewire\App\Debts\Index as StaffDebts;
 use App\Livewire\App\Debts\Show as StaffDebt;
-use App\Livewire\App\Finance\Attributions as FinanceAttributions;
-use App\Livewire\App\Finance\Commissions as FinanceCommissions;
-use App\Livewire\App\Finance\ExternalPayments as FinanceExternalPayments;
-use App\Livewire\App\Finance\Invoices\Index as FinanceInvoices;
-use App\Livewire\App\Finance\Invoices\Show as FinanceInvoice;
 use App\Livewire\App\Legal\Cases\Index as JudicialCases;
 use App\Livewire\App\Legal\Cases\Show as JudicialCaseShow;
 use App\Livewire\App\Legal\Desk as LegalDesk;
+use App\Livewire\App\Payments as StaffPayments;
 use App\Livewire\App\Reports\ManagerReports;
 use App\Livewire\Portal\Dashboard as PortalDashboard;
 use App\Livewire\Portal\Debts\Index as PortalDebts;
 use App\Livewire\Portal\Debts\Show as PortalDebt;
-use App\Livewire\Portal\Invoices\Index as PortalInvoices;
-use App\Livewire\Portal\Invoices\Show as PortalInvoice;
 use App\Livewire\Portal\Statement as PortalStatement;
 use Illuminate\Support\Facades\Route;
 
@@ -49,14 +39,8 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/agreements/{agreement}/evidence', AgreementEvidenceController::class)
         ->name('agreements.evidence');
 
-    Route::get('/external-payments/{report}/evidence', ExternalPaymentEvidenceController::class)
-        ->name('external-payments.evidence');
-
-    Route::get('/commission-invoices/{invoice}/csv', CommissionInvoiceCsvController::class)
-        ->name('commission-invoices.csv');
-
-    Route::get('/commission-invoices/{invoice}/pdf', CommissionInvoicePdfController::class)
-        ->name('commission-invoices.pdf');
+    Route::get('/payments/{payment}/evidence', PaymentEvidenceController::class)
+        ->name('payments.evidence');
 
     Route::get('/school-statements/{school}/{month}/csv', SchoolStatementCsvController::class)
         ->name('school-statements.csv');
@@ -71,16 +55,6 @@ Route::middleware('auth')->group(function (): void {
         ->name('legal.notice-document');
 });
 
-// PSP notifications: no session/CSRF (excluded in bootstrap/app.php), signature checked by the adapter.
-Route::post('/webhooks/payments/{provider}', PaymentWebhookController::class)
-    ->middleware('throttle:120,1')
-    ->name('webhooks.payments');
-
-// Public payer page: opaque token, shows only that charge's payment instructions.
-Route::get('/pagar/{token}', PayerPaymentController::class)
-    ->middleware('throttle:30,1')
-    ->name('payer.charge');
-
 // Custom web app (Fortify auth): every operational screen. Filament (/admin) is only the admin back-office (CRUD).
 Route::middleware(['auth', 'area:staff'])->prefix('app')->name('app.')->group(function (): void {
     Route::get('/', StaffHomeController::class)->name('dashboard');
@@ -90,11 +64,7 @@ Route::middleware(['auth', 'area:staff'])->prefix('app')->name('app.')->group(fu
     Route::get('/juridico', LegalDesk::class)->name('legal.desk');
     Route::get('/juridico/casos', JudicialCases::class)->name('legal.cases.index');
     Route::get('/juridico/casos/{case}', JudicialCaseShow::class)->name('legal.cases.show');
-    Route::get('/financeiro/atribuicoes', FinanceAttributions::class)->name('finance.attributions');
-    Route::get('/financeiro/pagamentos-diretos', FinanceExternalPayments::class)->name('finance.external-payments');
-    Route::get('/financeiro/comissoes', FinanceCommissions::class)->name('finance.commissions');
-    Route::get('/financeiro/faturas', FinanceInvoices::class)->name('finance.invoices.index');
-    Route::get('/financeiro/faturas/{invoice}', FinanceInvoice::class)->name('finance.invoices.show');
+    Route::get('/pagamentos', StaffPayments::class)->name('payments');
     Route::get('/relatorios', ManagerReports::class)->name('reports');
     Route::view('/conta', 'app.account')->name('account');
 });
@@ -103,8 +73,6 @@ Route::middleware(['auth', 'area:portal'])->prefix('portal')->name('portal.')->g
     Route::get('/', PortalDashboard::class)->name('dashboard');
     Route::get('/dividas', PortalDebts::class)->name('debts.index');
     Route::get('/dividas/{debt}', PortalDebt::class)->name('debts.show');
-    Route::get('/faturas', PortalInvoices::class)->name('invoices.index');
-    Route::get('/faturas/{invoice}', PortalInvoice::class)->name('invoices.show');
     Route::get('/prestacao-de-contas', PortalStatement::class)->name('statement');
     Route::view('/conta', 'portal.account')->name('account');
 });

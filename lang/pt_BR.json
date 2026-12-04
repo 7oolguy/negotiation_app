@@ -1,7 +1,6 @@
 {
     "Address": "Endereço",
     "Approval rules": "Regras de aprovação",
-    "Attribution window days": "Janela de atribuição (dias)",
     "Billing closing day": "Dia de fechamento",
     "Birth date": "Data de nascimento",
     "City": "Cidade",
@@ -42,7 +41,6 @@
     "Password": "Senha",
     "Phone": "Telefone",
     "Principal cents": "Principal",
-    "Psp fee treatment": "Tratamento da taxa do PSP",
     "Rate tiers": "Faixas de taxa",
     "Rate type": "Tipo de taxa",
     "Reference code": "Código de referência",
