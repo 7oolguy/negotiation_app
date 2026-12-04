@@ -18,11 +18,8 @@ class StaffNavigation
     public static function for(User $user): array
     {
         $items = [
-            ['label' => 'Início', 'route' => 'app.dashboard', 'visible' => true],
-            ['label' => 'Mesa do Cobrador', 'route' => 'app.desk', 'visible' => Gate::forUser($user)->allows('use-collector-desk')],
-            ['label' => 'Dívidas', 'route' => 'app.debts.index', 'visible' => $user->can('viewAny', Debt::class), 'match' => 'app.debts.*'],
-            ['label' => 'Mesa do Jurídico', 'route' => 'app.legal.desk', 'visible' => Gate::forUser($user)->allows('use-legal-desk')],
-            ['label' => 'Casos judiciais', 'route' => 'app.legal.cases.index', 'visible' => Gate::forUser($user)->allows('use-legal-desk'), 'match' => 'app.legal.cases.*'],
+            ['label' => 'Painel', 'route' => 'app.dashboard', 'visible' => true],
+            ['label' => 'Casos', 'route' => 'app.debts.index', 'visible' => $user->can('viewAny', Debt::class), 'match' => 'app.debts.*'],
             // Finance roles only (PaymentPolicy).
             ['label' => 'Pagamentos', 'route' => 'app.payments', 'visible' => $user->can('viewAny', Payment::class), 'group' => 'Financeiro'],
             ['label' => 'Relatórios gerenciais', 'route' => 'app.reports', 'visible' => Gate::forUser($user)->allows('view-manager-reports'), 'group' => 'Gestão'],

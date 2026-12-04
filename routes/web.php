@@ -6,13 +6,10 @@ use App\Http\Controllers\LegalDocumentController;
 use App\Http\Controllers\PaymentEvidenceController;
 use App\Http\Controllers\SchoolStatementCsvController;
 use App\Http\Controllers\SchoolStatementPdfController;
-use App\Http\Controllers\StaffHomeController;
-use App\Livewire\App\CollectorDesk;
 use App\Livewire\App\Debts\Index as StaffDebts;
 use App\Livewire\App\Debts\Show as StaffDebt;
-use App\Livewire\App\Legal\Cases\Index as JudicialCases;
 use App\Livewire\App\Legal\Cases\Show as JudicialCaseShow;
-use App\Livewire\App\Legal\Desk as LegalDesk;
+use App\Livewire\App\Painel;
 use App\Livewire\App\Payments as StaffPayments;
 use App\Livewire\App\Reports\ManagerReports;
 use App\Livewire\Portal\Dashboard as PortalDashboard;
@@ -57,13 +54,18 @@ Route::middleware('auth')->group(function (): void {
 
 // Custom web app (Fortify auth): every operational screen. Filament (/admin) is only the admin back-office (CRUD).
 Route::middleware(['auth', 'area:staff'])->prefix('app')->name('app.')->group(function (): void {
-    Route::get('/', StaffHomeController::class)->name('dashboard');
-    Route::get('/mesa', CollectorDesk::class)->name('desk');
-    Route::get('/dividas', StaffDebts::class)->name('debts.index');
-    Route::get('/dividas/{debt}', StaffDebt::class)->name('debts.show');
-    Route::get('/juridico', LegalDesk::class)->name('legal.desk');
-    Route::get('/juridico/casos', JudicialCases::class)->name('legal.cases.index');
+    Route::get('/', Painel::class)->name('dashboard');
+    Route::get('/casos', StaffDebts::class)->name('debts.index');
+    Route::get('/casos/{debt}', StaffDebt::class)->name('debts.show');
     Route::get('/juridico/casos/{case}', JudicialCaseShow::class)->name('legal.cases.show');
+
+    // Old addresses (bookmarks): the desks became the Painel and the Casos views.
+    Route::redirect('/mesa', '/app/casos?visao=minha');
+    Route::redirect('/juridico', '/app');
+    Route::redirect('/juridico/casos', '/app/casos?etapa=judicial');
+    Route::redirect('/dividas', '/app/casos');
+    Route::get('/dividas/{debt}', fn (string $debt) => redirect("/app/casos/{$debt}", 301));
+
     Route::get('/pagamentos', StaffPayments::class)->name('payments');
     Route::get('/relatorios', ManagerReports::class)->name('reports');
     Route::view('/conta', 'app.account')->name('account');

@@ -11,7 +11,6 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -372,28 +371,6 @@ class LegalEscalationService
         }
 
         return $this->transition($event, ['completed_at' => now()], 'judicial_event_completed', $actor);
-    }
-
-    // ---- Legal Workspace ---------------------------------------------
-
-    /**
-     * @return array{serasa_reviews: Collection<int, SerasaRecord>, judicial_reviews: Collection<int, JudicialCase>, notice_deadlines: Collection<int, ExtrajudicialNotice>, case_deadlines: Collection<int, JudicialCaseEvent>, approved_serasa: Collection<int, SerasaRecord>, approved_filings: Collection<int, JudicialCase>}
-     */
-    public function workspace(CarbonImmutable $today): array
-    {
-        $until = $today->addDays((int) config('legal.deadline_window_days'));
-
-        return [
-            'serasa_reviews' => SerasaRecord::with(['debt.school', 'debt.guardian', 'requester'])->where('status', SerasaRecord::STATUS_PENDING_REVIEW)->oldest()->get(),
-            'judicial_reviews' => JudicialCase::with(['debt.school', 'debt.guardian', 'requester'])->where('stage', JudicialCase::STAGE_REVIEW)->oldest()->get(),
-            // Approved but not yet acted on: next step belongs to the legal team.
-            'approved_serasa' => SerasaRecord::with(['debt.school', 'debt.guardian'])->where('status', SerasaRecord::STATUS_APPROVED)->oldest('decided_at')->get(),
-            'approved_filings' => JudicialCase::with(['debt.school', 'debt.guardian'])->where('stage', JudicialCase::STAGE_FILING_APPROVED)->oldest('reviewed_at')->get(),
-            'notice_deadlines' => ExtrajudicialNotice::with(['debt.school', 'debt.guardian'])->awaitingResponse()
-                ->whereDate('response_deadline', '<=', $until->toDateString())->orderBy('response_deadline')->get(),
-            'case_deadlines' => JudicialCaseEvent::with(['judicialCase.debt.school', 'judicialCase.debt.guardian'])
-                ->pendingUntil($until->endOfDay())->orderBy('occurs_at')->get(),
-        ];
     }
 
     public static function isLegalUser(?User $user): bool

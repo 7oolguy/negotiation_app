@@ -1,6 +1,6 @@
 # Reestruturação: voltar ao fluxograma
 
-> Status: aprovada em 2026-12-04. Fases 1, 2 e 3 concluídas (ver §9).
+> Status: aprovada em 2026-12-04. Fases 1 a 4 concluídas (ver §9).
 > Spec de referência: [`docs/fluxo.md`](fluxo.md) (fluxograma original). Onde este arquivo e
 > `BOMTRATO_AGENT_CONTEXT.md` divergirem, vale o fluxograma.
 
@@ -101,7 +101,11 @@ Prestação de contas (com honorários do mês). Continua somente leitura, excet
    - "Em acordo" = acordo formal assinado; promessa aprovada conta como "em negociação".
    - Portal ganhou o selo "Em conferência" (dívida em conferência ou suspensa), além dos cinco previstos.
    - Encerrar caso (baixa sem pagamento) é só para gestores; quitar só por pagamento confirmado.
-4. **Painel e Casos:** lista de pendências, lista única com visões.
+4. ✅ **Painel e Casos:** `/app` é o Painel (`PendingWork`: retornos, parcelas de acordo, aprovações, conferência,
+   suspensos, jurídico, pagamentos; filtros por tipo, prazo, escola e responsável). `/app/casos` é a lista única com
+   visões (minha carteira, sem responsável, suspensos, todos). Saíram Mesa do Cobrador, Mesa do Jurídico, Casos judiciais
+   e a tela inicial de cartões; os endereços antigos redirecionam. O detalhe do processo judicial
+   (`/app/juridico/casos/{id}`) continua, aberto pela aba Judicial do caso.
 5. **Prestação de contas:** honorários, despesas, repasses, fechamento; portal atualizado.
 6. **Escritório, relatórios, import/export de pagamentos.**
 
